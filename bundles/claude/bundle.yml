@@ -42,6 +42,11 @@ steps:
     link:
       ~/.claude/skills: skills
 
+  - label: Link the zsh integration (no trust question under the projects root)
+    when: { os: [linux, macos] }
+    link:
+      ~/.config/zsh/conf.d/claude.zsh: claude.zsh
+
   # Claude Desktop on Linux (beta): Ubuntu 22.04+ / Debian 12+, amd64 and arm64 only. From the
   # apt repository, not a downloaded .deb: the Linux app does not update itself.
   #

@@ -21,6 +21,7 @@ tn records every session it starts, so it can sort them by what happened:
 ```bash
 tn claude resume --all -n --json   # what it would wake, each with its "state"; changes nothing
 tn claude resume --all --json      # wake every crashed, rebooted or account-switched session
+tn claude resume --json            # the session of the repo you are in (or -C <dir>)
 tn claude resume <name> --json     # one session, by tmux name, title, context or uuid prefix
 ```
 

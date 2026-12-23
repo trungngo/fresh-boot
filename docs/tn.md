@@ -179,7 +179,7 @@ must be added here first:
 | group | extra verbs |
 |---|---|
 | `git` | `pull`, `remote add`, `remote ls`, `as`, `whoami`, `init`, `ignore`, `log`, `changed`, `authors`, `export`, `feature new`, `feature ls` |
-| `claude` | `restart` (`stop` then `start --resume`), `resume` (wake the sessions that died) |
+| `claude` | `restart` (`stop` then `start --resume`), `resume` (wake the sessions that died), `trust` (answer the folder trust prompt) |
 | `tmux` | `kill` (as the blueprint names it; it means `stop` for a plain tmux session) |
 | `config` | `get`, `set`, `edit` |
 | `shell` | `init` |
@@ -1358,14 +1358,23 @@ state, checked in this order:
 
 `--all` wakes every `crashed`, `rebooted` and `account` entry and prints `left alone: <n>
 sessions stopped or exited on purpose ...` when there are any; with nothing to wake it prints
-`No Claude session to resume.` and `[]`. No name and no `--all` picks among those (exit 2 with
-`choices` off a TTY). A name matches as `attach` does, over the registry, and may resume a
+`No Claude session to resume.` and `[]`. No name and no `--all` takes the session of the current
+directory (its git root, or a project's only repo) without asking: the newest `crashed`,
+`rebooted` or `account` one, else a `running` / `outside` one (which fails as below), else the
+newest `stopped` or `exited` one; a repo with no recorded session exits 1 with
+`run: tn claude start --resume`. Only outside a repo, in a directory with no session, does it pick
+among the ones `--all` wakes (exit 2 with `choices` off a TTY). A name matches as `attach` does, over the registry, and may resume a
 `stopped` or `exited` entry too; `running` exits 1 with `run: tn claude attach <tmux>`,
 `outside` and `missing` exit 1. Before starting anything, a known logged-out status exits 3 with
 `run: tn claude login`. With `--all` one failure does not stop the rest; the exit is 1 if any
 failed. `--dry-run` changes nothing.
 
 JSON: `[{"tmux", "name", "uuid", "dir", "context", "state", "resumed": bool, "error": str | null}]`.
+
+**`tn claude trust [target]`** does step 7 of `start` alone, for the git root of the target or
+current directory (the directory itself outside a repo). With `[claude] trust = false` it changes
+nothing. The claude bundle's `claude.zsh` runs it before each `claude` typed under
+`$MYPROJECTS_DIR`. JSON: `{"dir", "trusted": bool, "trust_changed": bool}`.
 
 **`tn claude login [--console] [--sso] [--email ADDR]`**
 

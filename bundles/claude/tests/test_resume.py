@@ -183,6 +183,50 @@ class Resume(ClaudeCase):
         self.resume(tty=True, stdin="2\n")
         self.assertEqual(self.started(), [("claude-acme-shop-web-01", U2)])
 
+    # -- by the current directory ------------------------------------------------------------
+    def test_in_a_repo_resumes_its_session_without_asking(self):
+        self.seed_registry(self.entry("src", U1), self.entry("src-01", U2))
+        self.transcript("src", U1, ABRUPT)
+        self.transcript("src-01", U2, ABRUPT)
+        sub = self.p.repo("shop-web", "src-01") / "lib"
+        sub.mkdir()
+        r = self.resume("--json", cwd=str(sub))
+        self.assertEqual([x["tmux"] for x in r.json], ["claude-acme-shop-web-01"])
+        self.assertEqual(self.started(), [("claude-acme-shop-web-01", U2)])
+
+    def test_in_a_repo_takes_the_newest_dead_one(self):
+        self.seed_registry(self.entry("src", U1, name="claude-old", created=CREATED - 100),
+                           self.entry("src", U2, name="claude-new"),
+                           self.entry("src", U3, name="claude-ended", created=CREATED + 100,
+                                      stopped=NOW))
+        for uuid in (U1, U2, U3):
+            self.transcript("src", uuid, ABRUPT)
+        self.resume("--json", cwd=self.dirs["src"])
+        self.assertEqual(self.started(), [("claude-new", U2)])
+
+    def test_in_a_repo_wakes_a_stopped_session(self):
+        self.seed_registry(self.entry("src", U1, stopped=NOW - 60), self.entry("src-01", U2))
+        self.transcript("src", U1, CLEAN)
+        self.transcript("src-01", U2, ABRUPT)
+        self.resume("--json", cwd=self.dirs["src"])
+        self.assertEqual(self.started(), [("claude-acme-shop-web-00", U1)])
+
+    def test_in_a_repo_whose_session_runs_says_attach(self):
+        self.seed_registry(self.entry("src", U1), self.entry("src-01", U2))
+        self.transcript("src", U1, ABRUPT)
+        self.transcript("src-01", U2, ABRUPT)
+        self.seed_session("claude-acme-shop-web-00", title="Acme Shop Web #T1-00",
+                          directory=self.dirs["src"], uuid=U1)
+        r = self.resume("--json", code=1, cwd=self.dirs["src"])
+        self.assertEqual(r.error["fix"], "tn claude attach claude-acme-shop-web-00")
+
+    def test_in_a_repo_with_no_session_never_offers_another_repo(self):
+        self.seed_registry(self.entry("src-01", U2))
+        self.transcript("src-01", U2, ABRUPT)
+        r = self.resume(code=1, cwd=self.dirs["src"], tty=True, stdin="1\n")
+        self.assertIn("tn claude start --resume", r.stderr)
+        self.assertEqual(self.started(), [])
+
     def test_name_and_all_is_usage(self):
         self.resume("x", "--all", code=2)
 

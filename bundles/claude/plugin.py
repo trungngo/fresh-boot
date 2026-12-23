@@ -469,6 +469,27 @@ def start(ctx, args):
     return _start(ctx, args)
 
 
+@plugin.command("trust", help="answer Claude's \"Trust this folder?\" for a repo, here or a target")
+@arg("target", nargs="?", complete="target",
+     help="project, project/repo[@ws], repo or a directory (default: here)")
+def trust_cmd(ctx, args):
+    """answer Claude's "Trust this folder?" for a repo, here or a target
+
+    claude.zsh runs it before every ``claude`` typed under the projects root. Trusting the root
+    itself is not enough: Claude asks again for each git repository nested below it."""
+    wctx = projects.resolve(ctx, args.target).ctx if args.target else ctx
+    directory = wctx.git_root or wctx.cwd
+    if ctx.config.get("claude.trust") is False:
+        out.info("left alone: [claude] trust = false")
+        changed = False
+    else:
+        changed = trust(directory)
+        if changed and not ctx.options.dry_run:
+            out.info("trusted %s" % home_short(directory))
+    out.result({"dir": str(directory), "trusted": is_trusted(directory),
+                "trust_changed": changed}, text=lambda r: [])
+
+
 def _start(ctx, args, force=None):
     out.result(_launch(ctx, args, force), text=lambda r: r["tmux"])
 
@@ -884,6 +905,28 @@ def resume_rows(ctx, live: list, account: str | None) -> list:
     return rows
 
 
+def _resume_here(ctx, rows: list) -> dict | None:
+    """The session to resume for the directory the user stands in; None when that names no repo
+    and no session, so the caller has to ask.
+
+    One that died comes first, the newest of them. Then one that is running, which fails with
+    how to attach: waking an older conversation next to it would be a surprise. Then the newest
+    that was ended on purpose: standing in its repo names it."""
+    where = projects.resolve(ctx, None, prefer_repo=True)
+    here = os.path.normpath(str(where.git_root or where.path))
+    mine = [r for r in rows if r["dir"] and os.path.normpath(r["dir"]) == here]
+    for states in (WAKE, ("running", "outside"), ("stopped", "exited"), ("missing",)):
+        found = [r for r in mine if r["state"] in states]
+        if found:
+            return found[-1]             # rows are oldest first
+    if where.git_root:
+        raise Fail("tn has no Claude session recorded in %s" % home_short(here),
+                   fix="tn claude start --resume",
+                   hint="that resumes the newest conversation there; another repo's session: "
+                        "tn claude resume <name>")
+    return None
+
+
 def _complete_registry(ctx, prefix):
     return [(e["name"], e.get("title") or "") for e in _registry()]
 
@@ -891,7 +934,8 @@ def _complete_registry(ctx, prefix):
 @plugin.command(help="bring back sessions that died: crashed, killed by a reboot, or left on "
                      "the previous account (--all: every one)")
 @arg("name", nargs="?", complete=_complete_registry,
-     help="tmux name, title, context or uuid prefix (default: pick among the dead ones)")
+     help="tmux name, title, context or uuid prefix (default: this repo's session; "
+          "outside a repo, pick among the dead ones)")
 @arg("--all", action="store_true",
      help="every session that crashed, died in a reboot or runs on the previous account")
 def resume(ctx, args):
@@ -910,11 +954,15 @@ def resume(ctx, args):
     account = st["email"] if st["logged_in"] else None
     rows = resume_rows(ctx, live, account)
 
+    if args.name and not rows:
+        raise Fail("tn has no Claude session recorded",
+                   hint="start one with: tn claude start [target]")
+    row = None
     if args.name:
-        if not rows:
-            raise Fail("tn has no Claude session recorded",
-                       hint="start one with: tn claude start [target]")
         row = _choose(rows, args.name, prompt="resume")
+    elif not args.all:
+        row = _resume_here(ctx, rows)
+    if row is not None:
         if row["state"] == "running":
             raise Fail("%s is running" % row["tmux"], fix="tn claude attach %s" % row["tmux"])
         if row["state"] == "outside":

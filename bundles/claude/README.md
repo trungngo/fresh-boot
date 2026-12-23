@@ -89,6 +89,7 @@ once by `dot apply`, kept in `~/.config/dot/local.env`; `tn config set machine <
     tn claude stop [name | --all]     # the conversation is kept; prints the resume line
     tn claude restart [name]          # stop, then resume the same conversation, same names
     tn claude resume [name | --all]   # wake sessions that died: crash, reboot, account switch
+    tn claude trust [target]          # answer "Trust this folder?" for a repo, start nothing
     tn claude login [--console] [--sso] [--email ADDR] [-- args]
 
 `tn sessions` lists these next to Codex's; `tn status` shows the count and the session running
@@ -133,7 +134,8 @@ helpers `_claude_sessions.py`, `_claude_trust.py` and `_session_name.py` (no ali
   | `stopped` | `tn claude stop` ended it | - |
   | `outside` / `missing` | a claude runs it outside tmux / directory or transcript gone | never |
 
-  `resume <name>` also brings back a `stopped` or `exited` one. After an account switch run
+  In a repo, plain `resume` takes that repo's session and never asks; elsewhere it asks which.
+  That, and `resume <name>`, also bring back a `stopped` or `exited` one. After an account switch run
   `tn claude login` first: a running claude keeps the login it started with, and Remote Control
   lists it under the old account. Archiving and `/exit` look the same on disk; tn cannot tell
   them apart, and it does not need to.
@@ -149,8 +151,14 @@ helpers `_claude_sessions.py`, `_claude_trust.py` and `_session_name.py` (no ali
   left alone and fails the start). On Windows the key is the path with forward slashes
   (`C:/Users/alex/...`), as Claude Code writes and reads it: a backslash key is ignored and the
   prompt still comes up. `--no-trust`, or `[claude] trust = false` in
-  `~/.config/tn/config.toml`, opts out. Trust is read at startup, and every running Claude writes
-  the whole file back, so a concurrent write can still lose it: check after starting.
+  `~/.config/tn/config.toml`, opts out.
+  `tn claude trust [target]` does only this step, and `claude.zsh` runs it before every `claude`
+  typed under `$MYPROJECTS_DIR`, so a new clone never asks "Trust this folder?". That also covers
+  clones of other people's code, whose `.claude/` hooks then run unasked: review it first, or
+  start it outside the projects root. `command claude` skips the wrapper. Trusting the projects
+  root once does not work: Claude asks again for every git repository nested below it.
+  Trust is read at startup, and every running Claude writes the whole file back, so a concurrent
+  write can still lose it: check after starting.
 - **Environment.** A running tmux server gives new sessions its own environment, so `PATH` and
   `MY_MACHINE` are passed with `-e`. The `@claude_*` / `@tn_*` options are set in the same tmux
   call, so they land even if Claude dies at once; `start` waits 2 s and reports that case with

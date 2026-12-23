@@ -260,6 +260,23 @@ class Start(ClaudeCase):
         self.assertEqual((r.json["trusted"], r.json["trust_changed"]), (True, False))
         self.assertNotIn("trusted ", r.stderr)
 
+    def test_trust_command(self):
+        sub = self.repo / "lib"
+        sub.mkdir(exist_ok=True)
+        before = self.claude_json().read_text()
+        self.assertExit(self.tn("claude", "trust", "-n", cwd=sub), 0)
+        self.assertEqual(self.claude_json().read_text(), before)
+        want = {"dir": str(self.repo), "trusted": True, "trust_changed": True}
+        self.assertEqual(self.tn("claude", "trust", "--json", cwd=sub).json, want)
+        r = self.tn("claude", "trust", cwd=sub)
+        self.assertEqual((r.code, r.stdout, r.stderr), (0, "", ""))
+        self.assertEqual(self.calls("tmux"), [])
+        self.assertExit(self.tn("claude", "trust", "nope"), 2)
+
+    def test_trust_command_outside_a_repo_is_that_directory(self):
+        r = self.tn("claude", "trust", "--json", cwd=self.repo.parent)
+        self.assertEqual((r.json["dir"], r.json["trusted"]), (str(self.repo.parent), True))
+
     def test_trust_writes_through_a_symlinked_claude_json(self):
         if os.name == "nt":
             self.skipTest("symlinks need a privilege on Windows")
