@@ -18,6 +18,6 @@ steps:
   - label: Rectangle starts at login
     macos_defaults:
       domain: com.knollsoft.Rectangle
-      key: LaunchOnLogin
+      key: launchOnLogin
       type: bool
       value: true

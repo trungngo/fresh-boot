@@ -24,7 +24,7 @@ while `claude` is on `PATH`; `dot apply --upgrade` runs `claude update` instead.
 `claude` command would not work from your own shell. So the step has no `sudo:`, and nothing here
 may wrap it in sudo.
 
-On Windows, Claude Code needs Git for Windows (Git Bash), which common and the git bundle install.
+On Windows, Claude Code needs Git for Windows (Git Bash), which common installs.
 
 ### Claude Desktop on Linux
 
@@ -39,8 +39,9 @@ The repository key is pinned to the fingerprint Anthropic publishes,
 `31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE`: `package_repo` refuses a key that does not match
 before anything is installed (a wrong key otherwise surfaces much later as an opaque
 `NO_PUBKEY BAA929FF1A7ECACE` from `apt update`). The old installer's
-`/etc/apt/sources.list.d/claude-desktop.list` and its keyring in `/usr/share/keyrings/` are
-removed in favour of dot's deb822 `claude-desktop.sources`.
+`/etc/apt/sources.list.d/claude-desktop.list` is removed in favour of dot's deb822
+`claude-desktop.sources`. The keyring in `/usr/share/keyrings/` stays: the package rewrites it on
+every install and upgrade, and dot's source does not use it.
 
 ### Cowork needs KVM
 

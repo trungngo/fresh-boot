@@ -7,7 +7,7 @@
 
 | | how |
 |---|---|
-| Ubuntu desktop | the `blender` snap (classic), published by the Blender Foundation |
+| Ubuntu desktop, x86_64 only (no arm64 snap) | the `blender` snap (classic), published by the Blender Foundation |
 | macOS | cask `blender` (dot adds `--adopt`) |
 | Windows | winget `BlenderFoundation.Blender` |
 

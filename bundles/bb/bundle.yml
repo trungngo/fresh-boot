@@ -2,8 +2,8 @@
 #
 # bb (https://getbb.app): an IDE that can control and customize itself. Desktops only. Linux
 # takes the AppImage from the latest GitHub release of get-bb/bb, macOS its disk image into
-# ~/Applications. Upstream publishes nothing else (no Intel Mac, no Linux arm64, and Windows
-# only through WSL). Nothing is linked: bb keeps only generated settings. See README.md.
+# ~/Applications. Upstream has no Intel Mac or Linux arm64 build; its Windows build is
+# not installed here. Nothing is linked: bb keeps only generated settings. See README.md.
 name: bb
 description: bb, the self-customizing IDE (Linux x86_64 and Apple Silicon)
 requires: [common]

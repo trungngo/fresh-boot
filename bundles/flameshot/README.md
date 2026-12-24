@@ -1,8 +1,8 @@
 # flameshot
 
 Flameshot on a Linux or Windows desktop, with the `Print` key bound to `flameshot gui` on GNOME
-and set as Flameshot's own hotkey on Windows. Selected by the desktop and windows profiles; the
-bundle's `when` drops it on macOS, which uses its built-in capture (`Cmd+Shift+5`, `Cmd+Shift+4` for a region, Markup to annotate).
+and set as Flameshot's own hotkey on Windows. **Opt-in**: `dot apply flameshot`.
+Not for macOS, which uses its built-in capture (`Cmd+Shift+5`, `Cmd+Shift+4` for a region, Markup to annotate).
 
 ## Installs
 

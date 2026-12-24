@@ -6,7 +6,7 @@ The [Slack](https://slack.com) desktop client. Desktops only (`role: desktop`).
 
 | | how |
 |---|---|
-| Ubuntu desktop | the `slack` snap |
+| Ubuntu desktop, x86_64 only (no arm64 snap) | the `slack` snap |
 | macOS | cask `slack` (dot adds `--adopt`) |
 | Windows | winget `SlackTechnologies.Slack` |
 

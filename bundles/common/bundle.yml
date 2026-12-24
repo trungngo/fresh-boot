@@ -114,6 +114,7 @@ steps:
     shell:
       cmd: py install --yes default
       unless: py -3 -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)"
+      upgrade: py install --yes --update
 
   # The install manager puts only `python` / `py` on PATH (App Execution Aliases). `pip` is one
   # of its global shortcuts in %LOCALAPPDATA%\Python\bin, which it asks you to add to PATH

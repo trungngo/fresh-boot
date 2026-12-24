@@ -73,11 +73,6 @@ steps:
         fingerprint: 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
         replaces: [/etc/apt/sources.list.d/claude-desktop.list]
 
-  - label: Remove the old Claude Desktop keyring
-    when: { os: linux, role: desktop }
-    absent:
-      /usr/share/keyrings/claude-desktop-archive-keyring.asc: { root: true }
-
   - label: Install Claude Desktop
     when: { role: desktop }
     package:

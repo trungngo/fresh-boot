@@ -1,7 +1,7 @@
 # vscode
 
-[Visual Studio Code](https://code.visualstudio.com/). Selected by every profile: mac,
-ubuntu-desktop, ubuntu-server and windows.
+[Visual Studio Code](https://code.visualstudio.com/). **Opt-in**: no profile
+selects it; `dot apply vscode`.
 
 **On a headless server** (`role: server`) it installs only the remote half: the `code` package
 (for its CLI), the tunnel service (so vscode.dev reaches the machine), devtunnel, and the tn

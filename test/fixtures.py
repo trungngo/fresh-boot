@@ -71,7 +71,7 @@ RELEASES = {
     }),
     "mkasberg/ghostty-ubuntu": ("2.0", {
         f"ghostty_2.0_{a}_{r}.deb": b"fake deb\n"
-        for a in ("amd64", "arm64") for r in ("24.04", "25.10", "trixie", "forky")
+        for a in ("amd64", "arm64") for r in ("26.04", "26.10", "trixie", "forky")
     }),
     "zed-industries/zed": ("v9.9.9", {
         f"zed-linux-{a}.tar.gz": tgz_of({"zed.app/bin/zed": stub("zed"),
@@ -79,7 +79,9 @@ RELEASES = {
         for a in ("x86_64", "aarch64")
     }),
     "godotengine/godot": ("9.9-stable", {
-        name: zip_of({name[:-4].replace("_mono_linux_", "_mono_linux."): stub("godot")})
+        # As upstream: the mono build nests everything in a directory named after the zip.
+        name: zip_of({(f"{name[:-4]}/" if "_mono_" in name else "")
+                      + name[:-4].replace("_mono_linux_", "_mono_linux."): stub("godot")})
         for name in ("Godot_v9.9-stable_linux.x86_64.zip", "Godot_v9.9-stable_linux.arm64.zip",
                      "Godot_v9.9-stable_mono_linux_x86_64.zip", "Godot_v9.9-stable_mono_linux_arm64.zip")
     }),

@@ -1,8 +1,7 @@
 # libreoffice
 
 LibreOffice on an Ubuntu (or Debian) desktop (`family: debian, role: desktop`): Writer, Calc,
-Impress, Draw, Base and Math. Selected by the desktop profiles; the bundle's `when` drops it on
-macOS.
+Impress, Draw, Base and Math. **Opt-in**: `dot apply libreoffice`. Not for macOS or Windows.
 
 ## Installs
 

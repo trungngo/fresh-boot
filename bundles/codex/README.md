@@ -1,7 +1,7 @@
 # codex
 
 [Codex CLI](https://developers.openai.com/codex/cli) (OpenAI's terminal coding agent) on Linux and
-macOS, and the [Codex desktop app](https://openai.com/codex) on macOS.
+macOS, and the ChatGPT desktop app, which includes Codex, on macOS.
 
 ## Installs
 
@@ -9,7 +9,7 @@ macOS, and the [Codex desktop app](https://openai.com/codex) on macOS.
 |---|---|---|
 | Codex CLI | latest release of `openai/codex`: `codex-<arch>-unknown-linux-musl.tar.gz` | `codex-<arch>-apple-darwin.tar.gz` |
 | helpers | `ripgrep`, `bubblewrap` (apt) | `ripgrep` (brew) |
-| Codex desktop | **not available** | cask `codex-app` |
+| ChatGPT desktop (includes Codex) | **not installed** | cask `chatgpt` |
 
 The CLI is a `github_release` step: the tarball holds one executable named after its target
 triple, installed as `~/.local/bin/codex` (on `PATH` via [common](../common/README.md)) and
@@ -61,6 +61,14 @@ installer's link as a conflict (and exit 1) although apply removes it first; and
 The installer's tree is left alone: once `codex --version` answers from the release,
 `rm -rf ~/.codex/packages` by hand (it holds only the installer's releases, lock and
 auto-update marker; `~/.codex` itself keeps the login, config and sessions).
+
+### The desktop app is ChatGPT
+
+OpenAI merged the Codex desktop app into the ChatGPT desktop app in July 2026, and Homebrew marks
+the old `codex-app` cask discontinued with `chatgpt` as its replacement. On a Mac that has the old
+cask, remove it once ChatGPT is installed: `brew uninstall --cask codex-app`. A `ChatGPT.app`
+already in `/Applications` is adopted only when its version matches the cask's; otherwise move it
+aside first (dot's `brew-adopt-conflict` hint).
 
 ### No Linux desktop app
 
@@ -125,4 +133,4 @@ that piping it into `grep -q` under `pipefail` SIGPIPEs codex and inverts the te
 a signed-in account; whether `remote-control start` is idempotent on a running daemon (which
 `tn codex start` assumes) is unconfirmed, and so is whether `pair` returns at once after printing
 the code or waits for a device (`tn codex start` streams its output in text mode, but captures it
-for `--json`). The `codex-app` cask has never been installed by this repo.
+for `--json`). The `chatgpt` cask has never been installed by this repo.

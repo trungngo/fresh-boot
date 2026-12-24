@@ -7,7 +7,7 @@ desktops only for now. **Opt-in**: no profile selects it; `dot apply battlenet`.
 
 | | how |
 |---|---|
-| Windows | winget `Blizzard.BattleNet` (Blizzard's `Battle.net-Setup.exe`) |
+| Windows | winget `Blizzard.BattleNet` (Blizzard's `Battle.net-Setup.exe`), into `%ProgramFiles(x86)%\Battle.net`: the manifest requires a location, so a `shell` step passes `--location` |
 
 Nothing is linked: settings and games belong to your Battle.net account and the launcher.
 

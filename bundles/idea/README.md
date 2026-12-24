@@ -14,7 +14,7 @@ installed and updated from there. On a server Toolbox (a GUI app) is not pulled 
 apply idea` still works there. It configures two things:
 
 - **inotify watch limit** (Linux only): `idea.conf` is copied as root to
-  `/etc/sysctl.d/idea.conf` (`fs.inotify.max_user_watches = 524288`), and a `reload-sysctl`
+  `/etc/sysctl.d/idea.conf` (`fs.inotify.max_user_watches = 1048576`), and a `reload-sysctl`
   handler runs `sudo sysctl --system` only when that copy changed, so the limit applies without a
   reboot. The IDE needs it to watch large projects.
 - **Markdown opens in Preview only**: `markdown.xml` (`MarkdownSettings.splitLayout =
@@ -58,10 +58,8 @@ overwrite of a file dot did not write is saved under dot's state `backups/`).
 
 - **inotify is Linux-only**, so that step has `when: { os: linux, env: "!container" }`; macOS and
   Windows get the Markdown half only.
-- Since Linux 5.11 the kernel's default `max_user_watches` scales with RAM (about 1% of memory,
-  capped at 1048576), so on a machine with a lot of RAM (roughly 64 GB and up) the fixed 524288
-  here is lower than the default. Check `sysctl fs.inotify.max_user_watches` without this file
-  before relying on it there.
+- Since Linux 5.11 the kernel's default `max_user_watches` scales with RAM (about 1% of memory),
+  capped at 1048576, the value set here: this file never lowers it.
 - `sysctl --system` fails inside a container, and the limit is the host kernel's anyway, so the
   inotify step does not run there (`env: "!container"`): raise it on the host.
 - `dot remove idea` deletes `/etc/sysctl.d/idea.conf` (as root) but does not re-run sysctl; the

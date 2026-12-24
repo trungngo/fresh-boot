@@ -1,14 +1,18 @@
 # microsoft-todo
 
 [Microsoft To Do](https://to-do.office.com): task lists synced with a Microsoft account.
-Desktops only, and only macOS and Windows (`when: { role: desktop, os: [macos, windows] }`):
-on an Ubuntu desktop the bundle is selected but does nothing.
+**Opt-in**, and for now Windows desktops only (`when: { role: desktop, os: [windows] }`):
+`dot apply microsoft-todo` anywhere else is an error.
+
+**macOS is switched off**: `mas get` waits forever for an App Store prompt that only shows on the
+Mac's own screen. Its steps are still in the bundle, and the macOS notes below apply once `macos`
+is put back in the bundle's `when`. Until then install To Do from the App Store by hand.
 
 ## Installs
 
 | | how |
 |---|---|
-| macOS | the Mac App Store app (id `1274495053`, bundle id `com.microsoft.to-do-mac`) through [`mas`](https://github.com/mas-cli/mas): formula `mas`, then `mas get 1274495053` unless `/Applications/Microsoft To Do.app` exists |
+| macOS (switched off) | the Mac App Store app (id `1274495053`, bundle id `com.microsoft.to-do-mac`) through [`mas`](https://github.com/mas-cli/mas): formula `mas`, then `mas get 1274495053` unless `/Applications/Microsoft To Do.app` exists |
 | Windows | the Microsoft Store app (`9NBLGGH5R558`, package family `Microsoft.Todos_8wekyb3d8bbwe`): `winget install --id 9NBLGGH5R558 --source msstore`, unless `winget list` finds it there |
 | Ubuntu / Debian desktop | nothing: Microsoft ships no Linux app. Use the web app, <https://to-do.office.com> (install it as an app from Chrome or Edge, "Install page as app", for a window and launcher of its own). Unofficial wrappers exist; they are third-party code, not installed here, use them at your own risk |
 

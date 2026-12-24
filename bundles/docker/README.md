@@ -13,7 +13,8 @@ compose and buildx plugins on Linux servers. **Opt-in**: no profile selects it, 
 | Windows | `Docker.DockerDesktop` (winget) |
 
 "Latest" is the vendor repository's candidate (the cask's / winget's current version on the
-others); `dot apply --upgrade docker` upgrades.
+others); `dot apply --upgrade docker` upgrades. On macOS the step is skipped once `docker` is on
+PATH: Docker Desktop updates itself there.
 
 ## Why it looks like this
 

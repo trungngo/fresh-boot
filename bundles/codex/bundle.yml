@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=https://github.com/trungngo/dot-cli/releases/latest/download/bundle.schema.json
 #
 # Codex CLI (OpenAI's terminal coding agent) on Linux and macOS, from its latest GitHub release,
-# plus the Codex desktop app on macOS (OpenAI publishes no Linux app). Why and gotchas: README.md.
+# plus the ChatGPT desktop app on macOS, which includes Codex. Why and gotchas: README.md.
 name: codex
-description: Codex CLI (latest release), and the Codex desktop app on macOS
+description: Codex CLI (latest release), and the ChatGPT desktop app (includes Codex) on macOS
 requires: [common, tn, projects]
 when: { os: [linux, macos] }
 
@@ -47,10 +47,11 @@ steps:
       apt: [ripgrep, bubblewrap]
       brew: [ripgrep]
 
-  - label: Install Codex desktop
+  # The separate Codex app was merged into ChatGPT.app; Homebrew marks its cask discontinued.
+  - label: Install the ChatGPT desktop app (includes Codex)
     when: { os: macos }
     package:
-      cask: [codex-app]
+      cask: [chatgpt]
 
   # `tn codex start|ls|attach|stop|login` (docs/tn.md §7.3; replaces the codex-* scripts).
   # Copied, never linked (as every tn plugin): the command keeps working while this checkout

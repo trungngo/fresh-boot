@@ -30,7 +30,8 @@ $url = if ($env:FRESH_BOOT_REPO) { $env:FRESH_BOOT_REPO } else { 'https://github
 if (-not (Test-Path (Join-Path $repo '.git'))) { git clone $url $repo }
 
 $dotBin = Join-Path $env:LOCALAPPDATA 'Programs\dot'
-if (-not (Get-Command dot -ErrorAction SilentlyContinue) -and -not (Test-Path (Join-Path $dotBin 'dot.exe'))) {
+# Tested by path: a `dot` on PATH may be Graphviz's.
+if (-not (Test-Path (Join-Path $dotBin 'dot.exe'))) {
     iwr -useb https://raw.githubusercontent.com/trungngo/dot-cli/main/install.ps1 | iex
 }
 $env:Path = "$dotBin;$env:Path"

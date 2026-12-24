@@ -24,7 +24,8 @@ fi
 
 # 2. This repository (public: no login), then dot from its public release, then apply.
 [ -d "$HOME/.dot/.git" ] || git clone "$REPO" "$HOME/.dot"
-if ! command -v dot >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/dot" ]; then
+# Tested by path: a `dot` on PATH may be Graphviz's.
+if [ ! -x "$HOME/.local/bin/dot" ]; then
   run_installer https://raw.githubusercontent.com/trungngo/dot-cli/main/install.sh sh
 fi
 PATH="$HOME/.local/bin:$PATH"

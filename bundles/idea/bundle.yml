@@ -16,8 +16,9 @@ requires_if:
 when: { os: [linux, macos, windows] }
 
 steps:
-  # JetBrains' "Inotify Watches Limit" advice (the old repo cited
-  # https://confluence.jetbrains.com/display/IDEADEV/Inotify+Watches+Limit). Linux-only.
+  # JetBrains' "Inotify Watches Limit" advice:
+  # https://support.jetbrains.com/hc/en-us/articles/40443173460626-Inotify-Watches-Limit-Linux
+  # Linux-only.
   # Not in a container: the host's kernel owns the limit and `sysctl --system` fails there.
   - label: Raise the inotify watch limit
     when: { os: linux, env: "!container" }

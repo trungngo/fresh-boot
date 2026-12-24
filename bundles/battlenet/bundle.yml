@@ -8,6 +8,10 @@ requires: [common]
 when: { os: windows, role: desktop }
 
 steps:
+  # The winget manifest requires an install location, which dot's `package` items cannot pass, so
+  # the step runs winget itself. The path is the manifest's own default.
   - label: Install Battle.net
-    package:
-      winget: [Blizzard.BattleNet]
+    when: { os: windows }
+    shell:
+      cmd: winget install --id Blizzard.BattleNet --exact --source winget --location "${env:ProgramFiles(x86)}\Battle.net" --accept-package-agreements --accept-source-agreements --disable-interactivity
+      unless: winget list --id Blizzard.BattleNet --exact --accept-source-agreements --disable-interactivity | Out-Null; exit $LASTEXITCODE

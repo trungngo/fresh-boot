@@ -16,7 +16,7 @@ No sudo anywhere. Nothing is pinned: a new release replaces the AppImage on the 
 ## Not installed
 
 - **Intel Macs and Linux arm64:** upstream publishes no build; the steps skip there.
-- **Windows:** upstream supports it only through WSL (`npx bb-app@latest` inside WSL).
+- **Windows:** upstream publishes an installer (`bb-<version>-x64.exe`); this bundle does not install it.
 - **Servers:** it is a GUI app; the `bb` CLI is on npm as `bb-app` (`npx bb-app@latest`).
 
 ## Gotchas

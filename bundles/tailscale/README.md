@@ -2,7 +2,7 @@
 
 [Tailscale](https://tailscale.com): a WireGuard-based mesh VPN that puts this machine on your
 tailnet, reachable from your other devices by name wherever they are. Desktops and servers.
-**Opt-in**: no profile selects it; `dot apply tailscale`.
+Every profile selects it.
 
 ## Installs
 

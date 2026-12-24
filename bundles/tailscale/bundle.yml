@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=https://github.com/trungngo/dot-cli/releases/latest/download/bundle.schema.json
 #
 # Tailscale, the WireGuard-based mesh VPN: Tailscale's own apt repository on Linux, the cask on
-# macOS, winget on Windows. Desktops and servers alike. Opt-in: no profile selects it
-# (`dot apply tailscale`). Joining the tailnet is a one-time login per machine, left to the
+# macOS, winget on Windows. Desktops and servers alike; every profile selects
+# it. Joining the tailnet is a one-time login per machine, left to the
 # user (`sudo tailscale up`). Why and gotchas: README.md.
 name: tailscale
 description: Tailscale mesh VPN

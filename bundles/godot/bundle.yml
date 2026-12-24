@@ -60,8 +60,11 @@ steps:
       dest: ~/.local/share/godot
       extract: zip
       replace: true
+      # The standard zip holds the executable alone, the mono zip nests it in a directory
+      # (Godot_v<ver>_mono_linux_x86_64/Godot_v<ver>_mono_linux.x86_64): `linux.` matches only
+      # the executable, at either depth.
       bin:
-        godot: "Godot_v*"
+        godot: "**/Godot_v*linux.*"
 
   # So the editor shows up in the desktop's launcher. Desktop entries do not expand `~`.
   - label: Godot desktop entry

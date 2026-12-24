@@ -182,7 +182,8 @@ this repo** (URLs, package names, assets). How "latest" is resolved:
 | rust | rustup `stable`, `upgrade: rustup self update && rustup update stable` |
 | dotnet | `package` pattern `dotnet-sdk-*` (newest match in the Ubuntu archive; a bare version beats `-source-built-artifacts`) |
 | gh, docker, vscode, claude desktop | the vendor apt repo's candidate (`package_repo`; gh pins both keys of its keyring) |
-| glab, ghostty, zed, godot | latest release (`github_release` / `download: { release: ... }`, GitLab for glab) |
+| ghostty | the cask; the ghostty-ubuntu PPA on Ubuntu (`package_repo`), its latest release on Debian |
+| glab, zed, godot | latest release (`github_release` / `download: { release: ... }`, GitLab for glab) |
 | casks, snaps, winget | the manager's current version |
 
 `dot apply --upgrade` upgrades everything that can be; plain `dot apply` only installs what is

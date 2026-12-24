@@ -45,4 +45,4 @@ the same run because dot re-reads PATH from the registry after every winget inst
 - `export PATH=~/.npm-global/bin:$PATH` (an nvm-era npm prefix nothing configures any more:
   with fnm, global packages live in the active Node's own directory).
 - The `# pnpm` block (appended by pnpm's own installer, with a hardcoded Linux home path).
-  Use `corepack enable pnpm` under fnm's Node instead.
+  Use `npm install -g pnpm` under fnm's Node instead (Node no longer ships corepack).

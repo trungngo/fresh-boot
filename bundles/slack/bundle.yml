@@ -13,8 +13,9 @@ steps:
   # `init` guard. `fallback: false`: where snapd is not running, dot must not fall back to apt
   # under the same name (Debian's `slack` is an unrelated configuration tool); the step fails,
   # saying snapd is missing.
+  # The snap is published for amd64 only.
   - label: Install Slack
-    when: { os: linux, init: systemd }
+    when: { os: linux, init: systemd, arch: x86_64 }
     package:
       snap: [{ name: slack, fallback: false }]
 

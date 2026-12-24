@@ -2,8 +2,8 @@
 
 Vietnamese on an Ubuntu desktop (`distro: ubuntu, role: desktop`): the language packs, and Telex /
 VNI typing through IBus Unikey; and on Windows, the `vi-VN` language pack and Windows' own
-Vietnamese Telex keyboard. Selected by the desktop and windows profiles; the bundle's `when` drops
-it on macOS, and its Linux steps do nothing on Debian, whose archive has no `language-pack-*`.
+Vietnamese Telex keyboard. **Opt-in**: `dot apply vietnamese`. Not for
+macOS; its Linux steps do nothing on Debian, whose archive has no `language-pack-*`.
 
 ## Installs
 

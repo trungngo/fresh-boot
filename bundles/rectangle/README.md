@@ -16,5 +16,6 @@ the repository could own.
 
 - **Accessibility permission.** On first launch macOS asks for Accessibility access (System
   Settings > Privacy & Security > Accessibility). Without it Rectangle cannot move windows.
-- **Start at login** is set inside the app (its preferences), not by this bundle.
+- **Start at login** is turned on by this bundle (`launchOnLogin`, a case-sensitive key); Rectangle
+  registers its login item the next time it starts.
 - **macOS only.** On other systems the bundle is skipped.

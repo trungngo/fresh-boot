@@ -14,8 +14,9 @@ steps:
   # stable release; Ubuntu's apt package lags several releases behind. snapd needs systemd as
   # PID 1, hence the `init` guard; `fallback: false` keeps dot from installing the old apt
   # package under the same name where snapd is missing.
+  # The snap is published for amd64 only.
   - label: Install Blender
-    when: { os: linux, init: systemd }
+    when: { os: linux, init: systemd, arch: x86_64 }
     package:
       snap: [{ name: blender, classic: true, fallback: false }]
 

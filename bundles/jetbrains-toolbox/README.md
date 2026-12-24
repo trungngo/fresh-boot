@@ -2,7 +2,7 @@
 
 The [JetBrains Toolbox App](https://www.jetbrains.com/toolbox-app/), which installs, updates and
 launches the JetBrains IDEs (IntelliJ IDEA, PyCharm, GoLand, Rider, ...). Desktop only (`role:
-desktop`): macOS, Ubuntu desktop and Windows profiles select it. The IDEs themselves are not dot's
+desktop`), on macOS, Linux and Windows. **Opt-in**: `dot apply jetbrains-toolbox`. The IDEs themselves are not dot's
 job: pick them in Toolbox. The opt-in [idea](../idea/README.md) bundle (host tuning) requires this
 one on a desktop.
 

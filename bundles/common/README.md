@@ -8,8 +8,8 @@ It is the only bundle another may assume.
 
 | | |
 |---|---|
-| macOS | Homebrew (official installer, on the terminal), then `curl wget git git-lfs vim ranger htop` and the `font-meslo-lg-nerd-font` cask |
-| Linux | `ca-certificates curl wget git git-lfs unzip vim ranger htop openssh-client`; `snapd` where systemd is init |
+| macOS | Homebrew (official installer, on the terminal), then `curl wget git git-lfs vim ranger htop python` and the `font-meslo-lg-nerd-font` cask |
+| Linux | `ca-certificates curl wget git git-lfs unzip vim ranger htop openssh-client python3`; `snapd` where systemd is init |
 | Linux desktop | `fonts-powerline` |
 | Windows | `Git.Git` (winget; includes Git LFS), `Microsoft.PowerShell` (PowerShell 7: the windows profile runs its shell steps in `pwsh`, and Windows ships only 5.1), `Python.PythonInstallManager` (`py`) |
 
