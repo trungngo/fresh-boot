@@ -122,7 +122,7 @@ default set, `·` = opt-in (`dot apply <bundle>`), `req` = pulled in by a bundle
 | [zsh](bundles/zsh/README.md) | login shell (plain zsh, starship prompt, autosuggestions, syntax highlighting), the `zshrc` that sources every bundle's shell file | ✓ | ✓ | ✓ | - |
 | [tmux](bundles/tmux/README.md) | terminal multiplexer; `tn tmux` | ✓ | ✓ | ✓ | - |
 | [ghostty](bundles/ghostty/README.md) | Ghostty terminal and its config | ✓ | ✓ | - | - |
-| [ssh](bundles/ssh/README.md) | OpenSSH client; `tn ssh copy` copies your ed25519 key to other machines | · | · | · | - |
+| [ssh](bundles/ssh/README.md) | OpenSSH client; `tn ssh host new` (name a server by IP), `copy-hosts` (copy those names), `copy-id` (authorize your key), `copy-key` (copy your key pair) | · | · | · | - |
 
 ### Editors
 

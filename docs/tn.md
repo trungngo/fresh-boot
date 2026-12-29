@@ -181,6 +181,7 @@ must be added here first:
 | `git` | `pull`, `remote add`, `remote ls`, `as`, `whoami`, `init`, `ignore`, `log`, `changed`, `authors`, `export`, `feature new`, `feature ls` |
 | `claude` | `restart` (`stop` then `start --resume`), `resume` (wake the sessions that died), `trust` (answer the folder trust prompt) |
 | `tmux` | `kill` (as the blueprint names it; it means `stop` for a plain tmux session) |
+| `ssh` | `copy-id` (as `ssh-copy-id`), `copy-key`, `copy-hosts`; `host new`, `host ls`, `host rm` use the standard verbs |
 | `config` | `get`, `set`, `edit` |
 | `shell` | `init` |
 
@@ -1793,12 +1794,28 @@ with the optional `local_db_password` secret: the bundle deletes
 ### 7.8 ssh
 
 ```python
-plugin = Plugin("ssh", help="ssh keys: copy this machine's ed25519 key to others")
+plugin = Plugin("ssh", help="ssh keys: authorize your key on other machines, or copy it there")
 ```
 
 Bundle `ssh`: `requires: [common, tn]`, `when: { os: [linux, macos] }`; apt `openssh-client`.
 
-**`tn ssh copy HOST [HOST...] [--force]`** copies `~/.ssh/id_ed25519` and `id_ed25519.pub` to the
+**`tn ssh copy-id HOST [HOST...] [-i KEY]`** authorizes a public key on each HOST, as
+`ssh-copy-id` does (without needing it):
+
+1. The key is `-i KEY` (a `.pub`, or a private key with its `.pub` beside it), else the first of
+   `~/.ssh/id_ed25519.pub`, `id_ecdsa.pub`, `id_rsa.pub`; it must be one public key line, else
+   exit 1 (no key at all: hint `ssh-keygen -t ed25519`).
+2. **One** ssh connection (so a password is asked once) runs a remote `sh` script with the key
+   line on stdin: `~/.ssh` is created (0700); when `authorized_keys` already holds the same type
+   and key (leading options and the comment ignored) it exits 10 and the state is `same`;
+   otherwise the line is appended (after a newline if the file lacks a final one) and the file is
+   `chmod 600`: `added`.
+3. `--dry-run`: a `capture` of the same script with `CHECK=1` only looks (`same` or `added`),
+   then the write is printed, not run.
+
+JSON: `[{"host", "key": "~/.ssh/id_ed25519.pub", "state": "added" | "same" | "failed", "error"?}]`.
+
+**`tn ssh copy-key HOST [HOST...] [--force]`** copies `~/.ssh/id_ed25519` and `id_ed25519.pub` to the
 remote's `~/.ssh`. HOST is anything ssh accepts; one starting with `-` exits 2.
 
 1. `need("ssh", fix="dot apply ssh")`. The local private key must end with the OpenSSH `END`
@@ -1820,7 +1837,32 @@ With several hosts each is tried; a failure is reported in its row and the exit 
 
 JSON: `[{"host", "state": "copied" | "same" | "failed", "backup": "~/.ssh/id_ed25519.bak-..." | null, "error"?}]`.
 
-No hooks. The remote must be Unix; `authorized_keys` is never touched.
+**`tn ssh host new NAME ADDRESS [-u USER] [-p PORT] [-i KEY] [--force]`** names a server: a
+`Host NAME` block (`HostName`, `User`, `Port`, `IdentityFile`) in `~/.ssh/config.d/hosts` (0600),
+a file tn owns. The values are checked (name `[A-Za-z0-9][A-Za-z0-9._-]*`, an address of IP or
+hostname characters, port 1-65535, no whitespace), else exit 2. The same entry again is `same`;
+a different one of that name exits 1 unless `--force` (`updated`; options added by hand to the
+block are kept). Then `Include config.d/*` is put at the **top** of `~/.ssh/config` once (Host
+blocks above it would scope it); a symlinked `~/.ssh/config` is never written, a warning says
+which line to add. JSON: `{"name", "address", "user", "port", "identity", "state": "added" |
+"updated" | "same", "file", "included": bool}`.
+
+**`tn ssh host ls`**: NAME ADDRESS USER PORT IDENTITY from that file. **`tn ssh host rm NAME`**
+confirms (§2.5); an unknown name exits 2 with the names as `choices`.
+
+**`tn ssh copy-hosts HOST...`** copies `~/.ssh/config.d/hosts` to each HOST in one connection
+(stdin): written 0600 through a temporary file, a different remote file kept as
+`hosts.bak-<stamp>`, and the remote `~/.ssh/config` given the same `Include` line at its top
+(a symlinked one is not: exit 1 saying so, the hosts file still copied). Identical file and
+Include already there: `same` (the script exits 10). `--dry-run` only checks. Nothing personal is
+in the repository: the hosts live only in that file. JSON: `[{"host", "state": "copied" | "same"
+| "failed", "error"?}]`.
+
+Completer `ssh-host`: the names in that file and the non-wildcard `Host` names of
+`~/.ssh/config`; the HOST arguments of every command use it.
+
+No hooks. The remote must be Unix for every copy command. `copy-key` never touches `authorized_keys`
+and `copy-id` never copies a private key.
 
 ## 8. Old scripts to new commands
 

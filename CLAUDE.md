@@ -211,7 +211,7 @@ Assume nothing about the machine's prerequisites:
 
 - **No SSH keys.** The bootstrap clones this repository over `https://`. SSH keys are never synced:
   generate per machine, register with `gh ssh-key add` / `glab ssh-key add`. The one sanctioned
-  exception is opt-in and run by the user: `tn ssh copy <host>` (the `ssh` bundle) copies the
+  exception is opt-in and run by the user: `tn ssh copy-key <host>` (the `ssh` bundle) copies the
   user's own `~/.ssh/id_ed25519` over ssh; no bundle step or bootstrap ever does.
 - **Nothing beyond `common`** exists: need a tool, `requires` its bundle or install it.
 - **No login session state**: new group membership (`docker`, `libvirt`, `kvm`) needs a re-login
