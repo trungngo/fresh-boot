@@ -89,6 +89,8 @@ once by `dot apply`, kept in `~/.config/dot/local.env`; `tn config set machine <
     tn claude attach [name]           # join one in this terminal; detach with C-a d
     tn claude stop [name | --all]     # the conversation is kept; prints the resume line
     tn claude restart [name]          # stop, then resume the same conversation, same names
+    # attach/stop/restart without a name act on this repo's session (cwd anywhere inside it;
+    # at a project root, that project's sessions), and pick only when that is ambiguous
     tn claude resume [name | --all]   # wake sessions that died: crash, reboot, account switch
     tn claude trust [target]          # answer "Trust this folder?" for a repo, start nothing
     tn claude login [--console] [--sso] [--email ADDR] [-- args]

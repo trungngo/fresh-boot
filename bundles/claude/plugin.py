@@ -300,8 +300,27 @@ def _session_keys(row: dict) -> list:
     return [row.get("tmux"), row.get("name"), row.get("context"), row.get("uuid")]
 
 
-def _choose(rows: list, name: str | None, *, prompt: str) -> dict:
-    """One session: matched by tmux name, title, context or uuid prefix, else picked."""
+def _here(ctx: Context, rows: list) -> list:
+    """The sessions that belong to the Context: started in its path or, inside a project,
+    anywhere under it (at a project root: that project's sessions). Outside the roots only a
+    session in the cwd itself counts, so ``~`` does not claim every session."""
+    base = os.path.normcase(os.path.normpath(str(ctx.path)))
+    found = []
+    for r in rows:
+        d = r.get("dir")
+        if not d:
+            continue
+        d = os.path.normcase(os.path.normpath(d))
+        if d == base or (ctx.in_project and d.startswith(base.rstrip(os.sep) + os.sep)):
+            found.append(r)
+    return found
+
+
+def _choose(rows: list, name: str | None, *, prompt: str, ctx: Context | None = None) -> dict:
+    """One session: matched by tmux name, title, context or uuid prefix. With no name, the
+    sessions of the Context (``_here``) when there are any, else every session; then picked."""
+    if name is None and ctx is not None:
+        rows = _here(ctx, rows) or rows
     cands = match(name, rows, _session_keys)
     if not cands:
         raise UsageError('no Claude session matches "%s"' % name,
@@ -646,14 +665,14 @@ def ls_(ctx, args):
 
 @plugin.command(help="attach this terminal to a session (detach with C-a d)")
 @arg("name", nargs="?", complete=_complete_sessions,
-     help="tmux name, title, context or uuid prefix (default: pick)")
+     help="tmux name, title, context or uuid prefix (default: this repo's session, else pick)")
 def attach(ctx, args):
     """attach this terminal to a session (detach with C-a d)"""
     tmux = _need_tmux()
     rows = list_sessions(ctx, status=False)
     if not rows:
         raise Fail("no Claude sessions in tmux", hint="start one with: tn claude start [target]")
-    row = _choose(rows, args.name, prompt="attach")
+    row = _choose(rows, args.name, prompt="attach", ctx=ctx)
     if IS_WINDOWS:
         return _reopen_tab(ctx, row)
     out.info("attaching to %s (%s)" % (row["name"], row["tmux"]))
@@ -680,7 +699,7 @@ def _reopen_tab(ctx, row: dict):
 
 @plugin.command(help="stop a session (the conversation is kept; --all stops every one)")
 @arg("name", nargs="?", complete=_complete_sessions,
-     help="tmux name, title, context or uuid prefix (default: pick)")
+     help="tmux name, title, context or uuid prefix (default: this repo's session, else pick)")
 @arg("--all", action="store_true", help="stop every Claude session in tmux (confirms)")
 def stop(ctx, args):
     """stop a session (the conversation is kept; --all stops every one)"""
@@ -698,7 +717,7 @@ def stop(ctx, args):
             raise Cancelled()
         chosen = rows
     else:
-        chosen = [_choose(rows, args.name, prompt="stop")]
+        chosen = [_choose(rows, args.name, prompt="stop", ctx=ctx)]
     stopped = []
     for row in chosen:
         _kill(tmux, row)
@@ -732,14 +751,14 @@ def _kill(tmux: str, row: dict) -> None:
 
 @plugin.command(help="stop a session and start it again on the same conversation")
 @arg("name", nargs="?", complete=_complete_sessions,
-     help="tmux name, title, context or uuid prefix (default: pick)")
+     help="tmux name, title, context or uuid prefix (default: this repo's session, else pick)")
 def restart(ctx, args):
     """stop a session and start it again on the same conversation"""
     tmux = _need_tmux()
     rows = list_sessions(ctx, status=False)
     if not rows:
         raise Fail("no Claude sessions in tmux", hint="start one with: tn claude start [target]")
-    row = _choose(rows, args.name, prompt="restart")
+    row = _choose(rows, args.name, prompt="restart", ctx=ctx)
     if not row.get("uuid") or not row.get("dir"):
         raise Fail("%s has no conversation or directory recorded" % row["tmux"],
                    hint="stop it and start a new one: tn claude stop %s" % row["tmux"])

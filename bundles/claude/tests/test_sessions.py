@@ -149,6 +149,36 @@ class Sessions(ClaudeCase):
         self.assertExit(r, 2)
         self.assertIn('no Claude session matches "nothing-like-it"', r.stderr)
 
+    def test_attach_without_name_takes_this_repos_session(self):
+        r = self.tn("claude", "attach", cwd=self.r02)
+        self.assertExit(r, 0)
+        self.assertEqual(r.handoff[-1], "=claude-acme-shop-web-t1-02")
+
+    def test_attach_from_a_subdirectory_takes_this_repos_session(self):
+        sub = self.p.repo("shop-web") / "app"
+        sub.mkdir()
+        r = self.tn("claude", "attach", cwd=sub)
+        self.assertExit(r, 0)
+        self.assertEqual(r.handoff[-1], "=claude-acme-shop-web-00")
+
+    def test_attach_at_the_project_root_picks_among_its_sessions(self):
+        other = self.make_project("beta", repos=["api"])
+        self.seed_session("claude-beta-api-00", title="Beta Api #T1-00",
+                          directory=str(other.repo("api")), uuid="c" * 8 + U1[8:])
+        r = self.tn("claude", "attach", cwd=self.p.dir)
+        self.assertExit(r, 2)
+        self.assertIn("choices: claude-acme-shop-web-00, claude-acme-shop-web-t1-02\n",
+                      r.stderr)
+        r = self.tn("claude", "attach", cwd=other.dir)
+        self.assertExit(r, 0)
+        self.assertEqual(r.handoff[-1], "=claude-beta-api-00")
+
+    def test_attach_with_no_session_here_picks_among_all(self):
+        other = self.make_project("beta", repos=["api"])
+        r = self.tn("claude", "attach", cwd=other.repo("api"))
+        self.assertExit(r, 2)
+        self.assertIn("choices: claude-acme-shop-web-00", r.stderr)
+
     def test_attach_rejects_json(self):
         r = self.tn("claude", "attach", "claude-acme-shop-web-00", "--json")
         self.assertExit(r, 2)
@@ -180,6 +210,12 @@ class Sessions(ClaudeCase):
         self.assertExit(r, 2)
         self.assertEqual(len(r.error["choices"]), 2)
         self.assertNotIn("kill-session", self.tmux_verbs())
+
+    def test_stop_without_name_stops_this_repos_session(self):
+        r = self.tn("claude", "stop", "--json", cwd=self.r00)
+        self.assertExit(r, 0)
+        self.assertEqual([x["tmux"] for x in r.json], ["claude-acme-shop-web-00"])
+        self.assertEqual(sorted(self.tmux_state()), ["claude-acme-shop-web-t1-02", "work"])
 
     def test_stop_all_confirms(self):
         r = self.tn("claude", "stop", "--all")

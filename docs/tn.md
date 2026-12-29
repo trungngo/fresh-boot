@@ -376,6 +376,11 @@ Outside every root, `kind`, `project`, `ws` and `repo` are `None`, and `path` is
   `tn: not inside a project (expected ~/myprojects/<project>/...); pass a target`.
 * Commands that do not need one work anywhere. `tn claude start` in `/tmp/x` names its session
   `claude-x`, because a session outside the convention is legal.
+* A command whose project, repo or session argument is optional takes it from the Context when
+  it is left out: run inside `~/myprojects/acme/src/shop-app` (or any directory below it),
+  `tn repo show`, `tn ws new`, `tn git log` and `tn claude attach` act on `acme` / `shop-app`
+  and its session without naming them. Only outside the roots, or where the Context does not
+  say, is a target needed.
 * At a project root, `repo` is `None`. A repo-level command there picks among the project's repos
   (§2.5), and only when a picker is allowed.
 
@@ -1320,18 +1325,22 @@ JSON: `{"tmux", "name", "uuid", "dir", "context", "resumed": bool, "trusted": bo
 The empty message is `No Claude sessions in tmux. Start one with: tn claude start [target]`.
 
 **`tn claude attach [name]`** matches `name` against `tmux`, `name`, `context` and the `uuid`
-prefix; with no name, it picks. Inside tmux (`$TMUX` set), it runs `tmux switch-client -t =<tmux>`;
+prefix. With no name it takes **the Context's sessions**: those whose directory is the Context's
+`path` or, inside a project, lies under it (at a project root, that project's sessions; outside the
+roots, only a session started in the cwd itself). When none belongs to the Context it picks among
+all of them; several are picked among (§2.5). Inside tmux (`$TMUX` set), it runs `tmux switch-client -t =<tmux>`;
 otherwise it hands off to `tmux attach-session -t =<tmux>`. Detaching (`C-a d`) leaves the session
 running. With no sessions: stderr message, exit 1.
 
 **`tn claude stop [name | --all]`** kills the tmux session(s) with `kill-session -t =<tmux>`. The
-conversation is kept. With no name it picks; `--all` confirms. For each session it prints
+conversation is kept. With no name it takes the Context's session as `attach` does (several or
+none: pick); `--all` confirms. For each session it prints
 `resume: tn claude start <dir> --resume <uuid>`.
 
 JSON: `[{"tmux", "name", "uuid", "dir", "resume": "tn claude start <dir> --resume <uuid>"}]`.
 
 **`tn claude restart [name]`** is `stop` then `start --resume` for one session: it matches `name`
-as `attach` does (no name picks; exit 2 with `choices` off a TTY), kills the tmux session, waits up
+as `attach` does (no name: the Context's session, else pick; exit 2 with `choices` off a TTY), kills the tmux session, waits up
 to 5 seconds for its claude to exit (two processes on one transcript corrupt it), then starts the
 same conversation (`--resume <uuid>`) in the same directory under the **same tmux name and
 title**, so a custom `--name` survives. It is not the way to move a session between machines or
@@ -1747,11 +1756,14 @@ Bundle `tmux`: `requires: [common, tn]`. Unix only (see §7.2 for the Windows ex
     created detached, and the name goes to stdout.
   * Inside tmux, a new session is created detached and then `switch-client` is used.
   * JSON only with `-d`: `{"name", "dir", "created": bool}`.
-* **`tn tmux attach [name]`**: pick among all sessions when no name is given. Then `switch-client`
+* **`tn tmux attach [name]`**: with no name, the Context's session when one exists (`ctx.slug`,
+  as `tn tmux new` names it, or `ctx.session("claude")` / `ctx.session("codex")`), else pick among
+  all sessions. Then `switch-client`
   inside tmux, else hand off to `attach-session -t =<name>`.
 * **`tn tmux kill [name | --all]`**: `kill-session -t =<name>`. The name must match exactly (no
   prefix or substring matching); otherwise exit 2 with the near misses as `choices`, killing
-  nothing. With no name, pick; a lone session is confirmed rather than auto-picked. `--all` confirms
+  nothing. With no name, the Context's session(s) as in `attach`, else every session: several
+  are picked among; a lone one is confirmed rather than auto-picked. `--all` confirms
   and kills every session, agent sessions included (it replaces `tm-kill-all.sh`); the confirmation
   says how many are Claude sessions.
   JSON: `[{"name", "killed": true}]`.

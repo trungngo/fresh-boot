@@ -170,6 +170,13 @@ def _select(query: str | None, sessions: list[TmuxSession], *, prompt: str,
     return pick(sessions, label=lambda s: s.label(), prompt=prompt, what=what)
 
 
+def _here(ctx: Context, sessions: list[TmuxSession]) -> list[TmuxSession]:
+    """The sessions named after the Context: the plain one ``tn tmux new`` makes (its slug)
+    and the agent ones (``claude-<slug>``, ``codex-<slug>``)."""
+    names = {ctx.slug, ctx.session("claude"), ctx.session("codex")}
+    return [s for s in sessions if s.name in names]
+
+
 def _exact(name: str, sessions: list[TmuxSession]) -> TmuxSession:
     """The session named exactly ``name``. Destructive commands take no prefix or substring:
     near misses are only offered back as choices (exit 2)."""
@@ -228,14 +235,17 @@ def new(ctx: Context, args) -> int | None:
     handoff(["tmux", "new-session", "-s", _tmux_arg(name), "-c", _tmux_arg(d)])
 
 
-@plugin.command(help="join a session in this terminal (pick when no name)")
-@arg("name", nargs="?", complete="tmux-session", help="session name (exact, prefix or part)")
+@plugin.command(help="join a session in this terminal (default: this context's, else pick)")
+@arg("name", nargs="?", complete="tmux-session",
+     help="session name (exact, prefix or part; default: this context's, else pick)")
 def attach(ctx: Context, args) -> int | None:
     _need_tmux()
     _no_json(ctx, "tn tmux attach")
     sessions = list_sessions()
     if not sessions:
         raise Fail(EMPTY)
+    if args.name is None:
+        sessions = _here(ctx, sessions) or sessions
     s = _select(args.name, sessions, prompt="attach", what="which tmux session?")
     return _join(s.name)
 
@@ -249,8 +259,9 @@ def ls_(ctx: Context, args) -> int | None:
                 empty=EMPTY)
 
 
-@plugin.command(help="kill a session (pick when no name), or every session with --all")
-@arg("name", nargs="?", complete="tmux-session", help="exact session name")
+@plugin.command(help="kill a session (default: this context's, else pick), or every one with --all")
+@arg("name", nargs="?", complete="tmux-session",
+     help="exact session name (default: this context's, confirmed; else pick)")
 @arg("--all", action="store_true", help="kill every tmux session, agent sessions included")
 def kill(ctx: Context, args) -> int | None:
     _need_tmux()
@@ -284,14 +295,16 @@ def kill(ctx: Context, args) -> int | None:
         victims.sort(key=lambda s: s.name == here)
     elif args.name is not None:
         victims = [_exact(args.name, sessions)]
-    elif len(sessions) == 1:
-        # pick() would take a lone session without asking; killing needs a yes.
-        if not confirm("kill tmux session %s?" % sessions[0].label()):
-            raise Cancelled()
-        victims = [sessions[0]]
     else:
-        victims = [pick(sessions, label=lambda s: s.label(), prompt="kill",
-                        what="which tmux session?")]
+        sessions = _here(ctx, sessions) or sessions
+        if len(sessions) == 1:
+            # pick() would take a lone session without asking; killing needs a yes.
+            if not confirm("kill tmux session %s?" % sessions[0].label()):
+                raise Cancelled()
+            victims = [sessions[0]]
+        else:
+            victims = [pick(sessions, label=lambda s: s.label(), prompt="kill",
+                            what="which tmux session?")]
 
     killed = []
     for s in victims:

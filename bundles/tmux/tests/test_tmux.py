@@ -184,6 +184,20 @@ class Attach(TmuxCase):
         self.assertIsNone(r.handoff)
         self.assertEqual(self.mutating(), [["switch-client", "-t", "=work"]])
 
+    def test_no_name_takes_this_contexts_session(self):
+        p = self.make_project("acme", repos=["shop-app"])
+        self.seed(PLAIN, {"name": "acme-shop-app-00"}, PLAIN2)
+        r = self.tn("tmux", "attach", cwd=p.repo("shop-app"))
+        self.assertExit(r, 0)
+        self.assertEqual(r.handoff[-1], "=acme-shop-app-00")
+
+    def test_no_name_takes_this_contexts_agent_session(self):
+        p = self.make_project("acme", repos=["shop-app"])
+        self.seed(PLAIN, CLAUDE)
+        r = self.tn("tmux", "attach", cwd=p.repo("shop-app"))
+        self.assertExit(r, 0)
+        self.assertEqual(r.handoff[-1], "=claude-acme-shop-app-00")
+
     def test_single_session_needs_no_name(self):
         self.seed(PLAIN)
         r = self.tn("tmux", "attach")
@@ -250,6 +264,18 @@ class Kill(TmuxCase):
         self.assertExit(r, 2)
         self.assertEqual(r.error["choices"][0].split()[0], "work")
         self.assertEqual(self.mutating(), [])
+
+    def test_no_name_kills_this_contexts_session_after_a_yes(self):
+        p = self.make_project("acme", repos=["shop-app"])
+        self.seed(PLAIN, {"name": "acme-shop-app-00"})
+        r = self.tn("tmux", "kill", "--json", cwd=p.repo("shop-app"))
+        self.assertExit(r, 2)
+        self.assertIn("pass --yes to confirm", r.stderr)
+        self.assertEqual(self.mutating(), [])
+        r = self.tn("tmux", "kill", "--yes", "--json", cwd=p.repo("shop-app"))
+        self.assertExit(r, 0)
+        self.assertEqual(r.json, [{"name": "acme-shop-app-00", "killed": True}])
+        self.assertEqual(self.names(), ["work"])
 
     def test_no_name_picks(self):
         self.seed(PLAIN, PLAIN2)
