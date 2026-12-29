@@ -181,7 +181,8 @@ must be added here first:
 | `git` | `pull`, `remote add`, `remote ls`, `as`, `whoami`, `init`, `ignore`, `log`, `changed`, `authors`, `export`, `feature new`, `feature ls` |
 | `claude` | `restart` (`stop` then `start --resume`), `resume` (wake the sessions that died), `trust` (answer the folder trust prompt) |
 | `tmux` | `kill` (as the blueprint names it; it means `stop` for a plain tmux session) |
-| `ssh` | `copy-id` (as `ssh-copy-id`), `copy-key`, `copy-hosts`; `host new`, `host ls`, `host rm` use the standard verbs |
+| `machine` | `rename` (this machine's hostname) |
+| `ssh` | `copy-id` (as `ssh-copy-id`), `copy-key`, `copy-hosts`, `copy-config`; `host new`, `host ls`, `host rm` use the standard verbs |
 | `config` | `get`, `set`, `edit` |
 | `shell` | `init` |
 
@@ -1858,11 +1859,53 @@ Include already there: `same` (the script exits 10). `--dry-run` only checks. No
 in the repository: the hosts live only in that file. JSON: `[{"host", "state": "copied" | "same"
 | "failed", "error"?}]`.
 
+**`tn ssh copy-config HOST...`** copies the whole ssh config: `~/.ssh/config` and every plain file
+in `~/.ssh/config.d/` (hidden files and `.bak-` copies left out), in one connection. stdin
+carries each file after a `--tn-file-<random hex>-- <name>` line; the remote script unpacks them
+into a temporary directory, `cmp`s each with what is there, and moves in only the changed ones
+(0600), keeping each replaced file as `<name>.bak-<stamp>` (said on stderr). Remote files tn did
+not send are left alone. Nothing changed: `same` (exit 10). A symlinked remote `~/.ssh/config`
+is not replaced (exit 1). A local file naming paths under this machine's home directory gets a
+warning (write them as `~/...`). Text files only; a file without a final newline arrives with
+one. `--dry-run` only checks. JSON: `[{"host", "state": "copied" | "same" | "failed", "error"?}]`.
+
 Completer `ssh-host`: the names in that file and the non-wildcard `Host` names of
 `~/.ssh/config`; the HOST arguments of every command use it.
 
 No hooks. The remote must be Unix for every copy command. `copy-key` never touches `authorized_keys`
 and `copy-id` never copies a private key.
+
+### 7.9 machine
+
+```python
+plugin = Plugin("machine", help="this machine: show and rename its hostname")
+```
+
+Bundle `machine`: `requires: [common, tn]`, `when: { os: [linux, macos] }`, the plugin only.
+
+**`tn machine show`**: `{"hostname", "machine"}` (`hostname` output, `MY_MACHINE`); on macOS also
+`scutil_hostname`, `localhostname`, `computername` from `scutil --get`.
+
+**`tn machine rename NAME`** renames the machine it runs on (on a server: ssh in first).
+
+1. NAME is RFC 1123: labels of letters, digits and `-` (1-63, no leading or trailing `-`),
+   dot-separated, at most 253; else exit 2. `need("sudo")`. The same name as `hostname` prints:
+   `changed: false`, nothing run. Otherwise `confirm` (§2.5).
+2. Linux: `/etc/hosts` first (so sudo resolves the new name): the `127.0.1.1` line becomes
+   `127.0.1.1 <new> [<short>]` keeping its other aliases; without one the old name (or its first
+   label) is replaced on the `127.0.0.1` / `::1` lines; otherwise a `127.0.1.1` line is added
+   after the first `127.0.0.1` line. Then `sudo hostnamectl set-hostname NAME` when
+   `/run/systemd/system` exists and hostnamectl is installed, else `/etc/hostname` +
+   `sudo hostname NAME`. When `/etc/cloud/cloud.cfg` exists, the drop-in
+   `/etc/cloud/cloud.cfg.d/99-tn-preserve-hostname.cfg` (`preserve_hostname: true`) is written
+   unless already there, so cloud-init does not restore the old name at boot.
+3. macOS: `sudo scutil --set` HostName (NAME), LocalHostName and ComputerName (its first label).
+4. Root-owned files are written by `sudo sh -c 'umask 022 && cat > <f>.tn-new && chmod 644 ... &&
+   mv -f ...'` with the content on stdin. Hints: a new shell for the prompt; `tailscale set
+   --hostname=<short>` when tailscale is installed; `MY_MACHINE` is separate.
+
+JSON: `{"old", "new", "changed": bool, "steps": ["/etc/hosts", "hostnamectl set-hostname", ...]}`.
+`--dry-run` prints the commands and changes nothing. No hooks.
 
 ## 8. Old scripts to new commands
 

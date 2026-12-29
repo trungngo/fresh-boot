@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://github.com/trungngo/dot-cli/releases/latest/download/bundle.schema.json
+#
+# `tn machine`: show and rename this machine's hostname, run on the machine itself (on a server:
+# ssh in, then `tn machine rename web1`). Linux: /etc/hosts, hostnamectl (or /etc/hostname
+# without systemd) and a cloud-init drop-in so the name survives a reboot; macOS: scutil.
+# Nothing to install: the plugin only. See README.md.
+name: machine
+description: "`tn machine show|rename`: this machine's hostname"
+requires: [common, tn]
+when: { os: [linux, macos] }
+
+steps:
+  - label: Copy the tn plugin
+    copy:
+      ~/.local/share/tn/plugins/machine.py: plugin.py

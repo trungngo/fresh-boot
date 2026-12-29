@@ -1,12 +1,13 @@
 # yaml-language-server: $schema=https://github.com/trungngo/dot-cli/releases/latest/download/bundle.schema.json
 #
 # The OpenSSH client and the `tn ssh` plugin: `host new|ls|rm` names servers (by IP) in
-# ~/.ssh/config.d/hosts and `copy-hosts` copies that file around; `copy-id` appends this machine's
-# public key to a remote authorized_keys; `copy-key` copies ~/.ssh/id_ed25519 (+ .pub) there.
-# Opt-in: the repo's default is a key per machine (README.md says why and when copying is the
-# better trade). Keys themselves never enter this repository.
+# ~/.ssh/config.d/hosts; `copy-hosts` copies that file, `copy-config` the whole ssh config, to
+# other machines; `copy-id` appends this machine's public key to a remote authorized_keys;
+# `copy-key` copies ~/.ssh/id_ed25519 (+ .pub) there. Opt-in: the repo's default is a key per
+# machine (README.md says why and when copying is the better trade). Keys and server addresses
+# never enter this repository.
 name: ssh
-description: OpenSSH client; `tn ssh` host names, copy-hosts, copy-id, copy-key
+description: OpenSSH client; `tn ssh` host names, copy-hosts, copy-config, copy-id, copy-key
 requires: [common, tn]
 when: { os: [linux, macos] }
 

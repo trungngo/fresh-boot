@@ -1,5 +1,5 @@
 """tn plugin for the ssh bundle (docs/tn.md §7.8): ``tn ssh copy-id``, ``copy-key``, ``host
-new|ls|rm`` and ``copy-hosts``.
+new|ls|rm``, ``copy-hosts`` and ``copy-config``.
 
 ``host`` names servers (``web1`` -> 203.0.113.10) in a file tn owns, ``~/.ssh/config.d/hosts``,
 included from ``~/.ssh/config`` by one ``Include config.d/*`` line; ``copy-hosts`` copies that
@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import os
 import re
+import secrets
 import shlex
 import time
 from pathlib import Path
@@ -491,6 +492,104 @@ def copy_hosts(ctx: Context, args) -> int:
     text = hosts_file().read_text(encoding="utf-8")
     stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(clock.now()))
     return _each(args.hosts, lambda h: _hosts_one(ctx, h, text, stamp), {"state": "failed"})
+
+
+# == copy-config ============================================================================
+
+_SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+def config_files() -> list:
+    """``(name, text)`` of ~/.ssh/config and every plain file in ~/.ssh/config.d (``.bak-``
+    copies and hidden files left out), names relative to ~/.ssh."""
+    d = Path.home() / ".ssh"
+    found = []
+    if (d / "config").is_file():
+        found.append(("config", (d / "config").read_text(encoding="utf-8")))
+    sub = d / "config.d"
+    if sub.is_dir():
+        for p in sorted(sub.iterdir()):
+            if p.is_file() and _SAFE_NAME.match(p.name) and ".bak-" not in p.name:
+                found.append(("config.d/" + p.name, p.read_text(encoding="utf-8")))
+    return found
+
+
+def _config_script(names: list, boundary: str, stamp: str) -> str:
+    """stdin: each file after a ``<boundary> <name>`` line. Unpacked into a temp directory,
+    compared with what is there, and only the changed files moved in (the old ones kept as
+    ``<name>.bak-<stamp>``). Exits PRESENT when nothing differs; 11 when the remote
+    ~/.ssh/config is a symlink (nothing written)."""
+    q = " ".join(shlex.quote(n) for n in names)
+    return r"""set -e
+umask 077
+mkdir -p "$HOME/.ssh/config.d"
+chmod 700 "$HOME/.ssh" "$HOME/.ssh/config.d" 2>/dev/null || true
+cd "$HOME/.ssh"
+n=.tn-config-new
+rm -rf "$n"
+mkdir -p "$n/config.d"
+trap 'rm -rf "$n"' EXIT
+awk -v b=%(b)s -v d="$n" 'index($0, b " ") == 1 { f = d "/" substr($0, length(b) + 2); printf "" > f; next } f != "" { print > f }'
+changed=
+for f in %(names)s; do
+  if ! cmp -s "$n/$f" "$f" 2>/dev/null; then changed="$changed $f"; fi
+done
+[ -z "$changed" ] && exit %(present)d
+[ "$CHECK" = 1 ] && exit 0
+case " $changed " in *" config "*) if [ -L config ]; then exit 11; fi ;; esac
+for f in $changed; do
+  if [ -f "$f" ]; then cp -p "$f" "$f.bak-%(stamp)s"; echo "kept the old ~/.ssh/$f as $f.bak-%(stamp)s" >&2; fi
+  chmod 600 "$n/$f"
+  mv -f "$n/$f" "$f"
+done
+""" % {"b": boundary, "names": q, "present": PRESENT, "stamp": stamp}
+
+
+def _config_one(ctx: Context, host: str, payload: str, script: str) -> dict:
+    row = {"host": host, "state": None}
+    if ctx.options.dry_run:
+        r = capture(_ssh(ctx, host, "CHECK=1; " + script), input=payload, timeout=60)
+        if r.returncode == PRESENT:
+            row["state"] = "same"
+            return row
+        if r.returncode != 0:
+            raise Fail("cannot reach %s over ssh (exit %d)" % (host, r.returncode))
+    code = run(_ssh(ctx, host, script), input=payload, check=False, quiet=True)
+    if code == PRESENT:
+        out.info("%s: already has this ssh config" % host)
+        row["state"] = "same"
+        return row
+    if code == 11:
+        raise Fail("%s: its ~/.ssh/config is a symlink; not replaced" % host)
+    if code != 0:
+        raise Fail("copying the ssh config to %s failed (ssh exit %d)" % (host, code))
+    if not ctx.options.dry_run:
+        out.info("%s: copied the ssh config" % host)
+    row["state"] = "copied"
+    return row
+
+
+@plugin.command(name="copy-config",
+                help="copy your ssh config (~/.ssh/config and config.d/) to other machines")
+@arg("hosts", nargs="+", metavar="HOST", complete="ssh-host", help=HOSTS_HELP)
+def copy_config(ctx: Context, args) -> int:
+    _check_hosts(args.hosts)
+    need("ssh", fix="dot apply ssh")
+    files = config_files()
+    if not files:
+        raise Fail("no ~/.ssh/config to copy",
+                   hint="name a server first: tn ssh host new <name> <ip-or-hostname>")
+    home = str(Path.home()).rstrip("/") + "/"
+    for name, text in files:
+        if home in text:
+            out.warn("~/.ssh/%s names paths under %s, which may not exist on the other machine; "
+                     "write them as ~/..." % (name, home.rstrip("/")))
+    boundary = "--tn-file-%s--" % secrets.token_hex(8)
+    payload = "".join("%s %s\n%s" % (boundary, n, t if t.endswith("\n") or not t else t + "\n")
+                      for n, t in files)
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(clock.now()))
+    script = _config_script([n for n, _ in files], boundary, stamp)
+    return _each(args.hosts, lambda h: _config_one(ctx, h, payload, script), {"state": "failed"})
 
 
 @plugin.completer("ssh-host")

@@ -8,6 +8,7 @@
 | `tn ssh host new NAME ADDRESS [-u USER] [-p PORT] [-i KEY]` | **names a server**: `ssh NAME` then reaches ADDRESS (an IP or hostname) | a `Host` block in `~/.ssh/config` |
 | `tn ssh host ls`, `tn ssh host rm NAME` | lists / forgets those names | |
 | `tn ssh copy-hosts HOST...` | **copies your server names** to other machines, so `ssh web1` works there too | |
+| `tn ssh copy-config HOST...` | **copies your whole ssh config** (`~/.ssh/config` and `~/.ssh/config.d/`) to other machines | |
 | `tn ssh copy-id HOST... [-i KEY]` | **authorizes** your public key on each HOST: appends it to the remote `~/.ssh/authorized_keys`, so you can log in there with your key | `ssh-copy-id` |
 | `tn ssh copy-key HOST... [--force]` | **copies your key pair** (`~/.ssh/id_ed25519` and `.pub`) into each HOST's `~/.ssh`, so that machine *is* you (to GitHub, GitLab, other hosts) | `scp` of your keys, done safely |
 
@@ -30,6 +31,14 @@ different copy is kept as `hosts.bak-<stamp>`, and the same Include line is put 
 `~/.ssh/config`. The file is meant to be **the same everywhere**: add names on one machine and copy
 them out (a name added on the remote alone is replaced, though kept in the `.bak`). Running it
 again with nothing new changes nothing.
+
+`copy-config` copies **everything**: `~/.ssh/config` and every file in `~/.ssh/config.d/`
+(`hosts` included), in one connection. Only files that differ are replaced, each kept first as
+`<name>.bak-<stamp>`; remote files you do not have are left alone. Use it when the other machine
+should have exactly your ssh setup; `copy-hosts` when it keeps its own `~/.ssh/config` and only
+needs your server names. Keys named by `IdentityFile` are not copied (`copy-key` copies
+`id_ed25519`), and a path written as `/Users/alex/...` will not exist on a Linux machine: tn warns,
+write it as `~/...`.
 
 Server addresses are personal data: they live only in that file, never in this repository.
 

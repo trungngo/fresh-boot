@@ -427,5 +427,99 @@ class CopyHosts(TnTestCase):
         self.assertEqual([x["state"] for x in r.json], ["copied", "failed"])
 
 
+@unittest.skipIf(sys.platform == "win32", "the remote side is a POSIX sh script")
+class CopyConfig(TnTestCase):
+    CONFIG = "Include config.d/*\n\nHost gw\n  HostName 198.51.100.7\n  User alex\n"
+
+    def setUp(self):
+        super().setUp()
+        self.fake("ssh", script=SSH_FAKE)
+        d = self.home / ".ssh"
+        (d / "config.d").mkdir(parents=True)
+        (d / "config").write_text(self.CONFIG)
+        (d / "config.d" / "hosts").write_text("Host web1\n  HostName 203.0.113.10\n")
+        (d / "config.d" / "hosts.bak-20260101-000000").write_text("old\n")
+
+    def remote(self, host="box"):
+        return self.state_dir / ("remote-" + host) / ".ssh"
+
+    def test_copies_config_and_config_d_in_one_connection(self):
+        r = self.tn("ssh", "copy-config", "box", "--json")
+        self.assertExit(r, 0)
+        self.assertEqual(r.json, [{"host": "box", "state": "copied"}])
+        d = self.remote()
+        self.assertEqual((d / "config").read_text(), self.CONFIG)
+        self.assertEqual((d / "config.d" / "hosts").read_text(),
+                         "Host web1\n  HostName 203.0.113.10\n")
+        self.assertFalse((d / "config.d" / "hosts.bak-20260101-000000").exists())
+        self.assertEqual(stat.S_IMODE(os.stat(d / "config").st_mode), 0o600)
+        self.assertEqual(sorted(p.name for p in d.iterdir()), ["config", "config.d"])
+        self.assertEqual(len(self.call_records("ssh")), 1)
+
+    def test_second_copy_is_same(self):
+        self.tn("ssh", "copy-config", "box")
+        r = self.tn("ssh", "copy-config", "box", "--json")
+        self.assertEqual(r.json[0]["state"], "same")
+
+    def test_only_changed_files_are_replaced_and_backed_up(self):
+        d = self.remote()
+        (d / "config.d").mkdir(parents=True)
+        (d / "config").write_text("Host theirs\n")
+        (d / "config.d" / "hosts").write_text("Host web1\n  HostName 203.0.113.10\n")
+        (d / "config.d" / "extra").write_text("Host kept\n")
+        r = self.tn("ssh", "copy-config", "box")
+        self.assertExit(r, 0)
+        self.assertEqual((d / "config").read_text(), self.CONFIG)
+        backups = [p.name for p in d.iterdir() if p.name.startswith("config.bak-")]
+        self.assertEqual(len(backups), 1)
+        self.assertEqual((d / backups[0]).read_text(), "Host theirs\n")
+        self.assertEqual([p.name for p in (d / "config.d").iterdir()
+                          if ".bak-" in p.name], [])                # hosts was unchanged
+        self.assertEqual((d / "config.d" / "extra").read_text(), "Host kept\n")
+        self.assertIn("kept the old ~/.ssh/config as", r.stderr)
+
+    def test_a_remote_symlinked_config_is_not_replaced(self):
+        d = self.remote()
+        d.mkdir(parents=True)
+        (self.tmp / "theirs").write_text("Host theirs\n")
+        (d / "config").symlink_to(self.tmp / "theirs")
+        r = self.tn("ssh", "copy-config", "box")
+        self.assertExit(r, 1)
+        self.assertIn("symlink", r.stderr)
+        self.assertEqual((self.tmp / "theirs").read_text(), "Host theirs\n")
+
+    def test_file_without_final_newline_arrives_with_one(self):
+        (self.home / ".ssh" / "config").write_text("Host gw")
+        self.tn("ssh", "copy-config", "box")
+        self.assertEqual((self.remote() / "config").read_text(), "Host gw\n")
+
+    def test_warns_about_absolute_home_paths(self):
+        (self.home / ".ssh" / "config").write_text(
+            "Host gw\n  IdentityFile %s/.ssh/gw_key\n" % self.home)
+        r = self.tn("ssh", "copy-config", "box")
+        self.assertExit(r, 0)
+        self.assertIn("write them as ~/...", r.stderr)
+
+    def test_dry_run_only_checks(self):
+        r = self.tn("-n", "ssh", "copy-config", "box", "--json")
+        self.assertExit(r, 0)
+        self.assertEqual(r.json[0]["state"], "copied")
+        self.assertIn("would: run ssh", r.stderr)
+        self.assertFalse((self.remote() / "config").exists())
+
+    def test_nothing_to_copy(self):
+        import shutil
+        shutil.rmtree(self.home / ".ssh")
+        r = self.tn("ssh", "copy-config", "box")
+        self.assertExit(r, 1)
+        self.assertIn("no ~/.ssh/config to copy", r.stderr)
+
+    def test_several_hosts_and_usage(self):
+        r = self.tn("ssh", "copy-config", "a", "down", "--json")
+        self.assertExit(r, 1)
+        self.assertEqual([x["state"] for x in r.json], ["copied", "failed"])
+        self.assertExit(self.tn("ssh", "copy-config"), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
