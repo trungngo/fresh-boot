@@ -91,7 +91,7 @@ commit and push; on another machine `git -C ~/.dot pull`, then `dot apply`.
 bundle plus one plugin per bundle, copied in by that bundle, so a machine has exactly the
 commands of the bundles applied on it. `tn --help`, `tn status`, `tn doctor`; the full
 specification is [docs/tn.md](docs/tn.md). Bundles with a plugin (git, projects, claude, codex,
-tmux, vscode, python) bring `tn` in with them; the other bundles never need it.
+tmux, vscode, python, ssh) bring `tn` in with them; the other bundles never need it.
 
 ## Profiles
 
@@ -122,6 +122,7 @@ default set, `·` = opt-in (`dot apply <bundle>`), `req` = pulled in by a bundle
 | [zsh](bundles/zsh/README.md) | login shell (plain zsh, starship prompt, autosuggestions, syntax highlighting), the `zshrc` that sources every bundle's shell file | ✓ | ✓ | ✓ | - |
 | [tmux](bundles/tmux/README.md) | terminal multiplexer; `tn tmux` | ✓ | ✓ | ✓ | - |
 | [ghostty](bundles/ghostty/README.md) | Ghostty terminal and its config | ✓ | ✓ | - | - |
+| [ssh](bundles/ssh/README.md) | OpenSSH client; `tn ssh copy` copies your ed25519 key to other machines | · | · | · | - |
 
 ### Editors
 

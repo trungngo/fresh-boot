@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://github.com/trungngo/dot-cli/releases/latest/download/bundle.schema.json
+#
+# The OpenSSH client and `tn ssh copy`, which copies this machine's ~/.ssh/id_ed25519 (+ .pub)
+# to other machines over ssh. Opt-in: the repo's default is a key per machine (README.md says
+# why and when copying is the better trade). Keys themselves never enter this repository.
+name: ssh
+description: OpenSSH client and `tn ssh copy` (copy your ed25519 key to other machines)
+requires: [common, tn]
+when: { os: [linux, macos] }
+
+steps:
+  # macOS ships the client; Ubuntu desktop has it, a minimal server image may not.
+  - label: Install the OpenSSH client
+    package:
+      apt: [openssh-client]
+
+  - label: Copy the tn plugin
+    copy:
+      ~/.local/share/tn/plugins/ssh.py: plugin.py

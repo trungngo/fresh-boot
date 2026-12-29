@@ -1790,6 +1790,38 @@ status.
 with the optional `local_db_password` secret: the bundle deletes
 `~/.config/tn/secrets/local_db_password` (`absent`) where an earlier version wrote it.
 
+### 7.8 ssh
+
+```python
+plugin = Plugin("ssh", help="ssh keys: copy this machine's ed25519 key to others")
+```
+
+Bundle `ssh`: `requires: [common, tn]`, `when: { os: [linux, macos] }`; apt `openssh-client`.
+
+**`tn ssh copy HOST [HOST...] [--force]`** copies `~/.ssh/id_ed25519` and `id_ed25519.pub` to the
+remote's `~/.ssh`. HOST is anything ssh accepts; one starting with `-` exits 2.
+
+1. `need("ssh", fix="dot apply ssh")`. The local private key must end with the OpenSSH `END`
+   line and the `.pub` must be one `ssh-ed25519` line, else exit 1 with the hint
+   `ssh-keygen -t ed25519`.
+2. Probe (`capture`, so it runs under `--dry-run`): `ssh -o ConnectTimeout=20 [-o BatchMode=yes
+   with --json] -- HOST sh -c '<probe>'` prints whether `id_ed25519` exists and the remote `.pub`.
+   A failed probe exits 1 `cannot reach HOST over ssh`.
+3. The remote has the private key and a `.pub` with the same type and key (comments ignored):
+   state `same`, nothing written.
+4. A private key, or a `.pub` of another key, is there: exit 1 with the hint `--force`. With
+   `--force`, `confirm` (§2.5), then both old files are kept as `<name>.bak-<YYYYmmdd-HHMMSS>`.
+5. Copy (`run`, so dry-run only prints it): one ssh whose **stdin** carries the private key then
+   the `.pub` line, never an argv. The remote script (`umask 077`, `~/.ssh` 0700) splits them at
+   the `END` line with awk into temporary files, `chmod 600` / `644`, and renames them into place.
+   Without `--force` it refuses (exit 9) if a private key appeared since the probe.
+
+With several hosts each is tried; a failure is reported in its row and the exit is 1.
+
+JSON: `[{"host", "state": "copied" | "same" | "failed", "backup": "~/.ssh/id_ed25519.bak-..." | null, "error"?}]`.
+
+No hooks. The remote must be Unix; `authorized_keys` is never touched.
+
 ## 8. Old scripts to new commands
 
 There are **no aliases** for old names. The Claude skills move to `tn ... --json` in the same
