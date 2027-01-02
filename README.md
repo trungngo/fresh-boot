@@ -123,7 +123,7 @@ default set, `·` = opt-in (`dot apply <bundle>`), `req` = pulled in by a bundle
 | [tmux](bundles/tmux/README.md) | terminal multiplexer; `tn tmux` | ✓ | ✓ | ✓ | - |
 | [ghostty](bundles/ghostty/README.md) | Ghostty terminal and its config | ✓ | ✓ | - | - |
 | [machine](bundles/machine/README.md) | `tn machine rename`: rename this machine's hostname (hosts file, hostnamectl, cloud-init; scutil on macOS) | · | · | · | - |
-| [ssh](bundles/ssh/README.md) | OpenSSH client; `tn ssh host new` (name a server by IP), `copy-hosts` / `copy-config` (copy those names / your whole ssh config), `copy-id` (authorize your key), `copy-key` (copy your key pair) | · | · | · | - |
+| [ssh](bundles/ssh/README.md) | OpenSSH client; `tn ssh host new` (name a server by IP), `copy-hosts` / `copy-config` (copy those names / your whole ssh config), `copy-id` (authorize your key), `copy-key` (copy your key pair), `change-key` (a server's host key changed) | · | · | · | - |
 
 ### Editors
 

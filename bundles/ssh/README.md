@@ -9,6 +9,7 @@
 | `tn ssh host ls`, `tn ssh host rm NAME` | lists / forgets those names | |
 | `tn ssh copy-hosts HOST...` | **copies your server names** to other machines, so `ssh web1` works there too | |
 | `tn ssh copy-config HOST...` | **copies your whole ssh config** (`~/.ssh/config` and `~/.ssh/config.d/`) to other machines | |
+| `tn ssh change-key SERVER [--on HOST...]` | SERVER's **host key changed** (reinstall, rebuilt VM, reused IP): forgets the old key here (and on `--on` machines), shows the new fingerprint, trusts it after you confirm | `ssh-keygen -R` + `ssh-keyscan` |
 | `tn ssh copy-id HOST... [-i KEY]` | **authorizes** your public key on each HOST: appends it to the remote `~/.ssh/authorized_keys`, so you can log in there with your key | `ssh-copy-id` |
 | `tn ssh copy-key HOST... [--force]` | **copies your key pair** (`~/.ssh/id_ed25519` and `.pub`) into each HOST's `~/.ssh`, so that machine *is* you (to GitHub, GitLab, other hosts) | `scp` of your keys, done safely |
 
@@ -41,6 +42,24 @@ needs your server names. Keys named by `IdentityFile` are not copied (`copy-key`
 write it as `~/...`.
 
 Server addresses are personal data: they live only in that file, never in this repository.
+
+## `tn ssh change-key`: "REMOTE HOST IDENTIFICATION HAS CHANGED"
+
+When a server is reinstalled or rebuilt (or its IP now belongs to another machine) it shows ssh
+a new host key, and every machine that saved the old one refuses to connect:
+
+    tn ssh change-key web1                      # fix it here
+    tn ssh change-key web1 --on laptop server2  # and on the machines that also ssh to web1
+
+It removes every saved entry for the server, under its name, its address and `[host]:port`
+(hashed entries too: `ssh-keygen -R` finds them, and keeps `known_hosts.old`). Then it reads the
+new key with `ssh-keyscan`, prints its fingerprint and asks before trusting it. `--on` machines
+get the same cleanup and the key you approved. `--forget-only` skips the new key: ssh then asks
+about it on the next connect.
+
+**Check the fingerprint** before saying yes, on the server itself (its console, or a provider's
+web console): `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. This warning is also what a
+man-in-the-middle looks like; a key you did not expect to change is a reason to stop.
 
 ## `tn ssh copy-id`
 

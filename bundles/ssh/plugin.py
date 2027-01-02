@@ -1,5 +1,5 @@
 """tn plugin for the ssh bundle (docs/tn.md §7.8): ``tn ssh copy-id``, ``copy-key``, ``host
-new|ls|rm``, ``copy-hosts`` and ``copy-config``.
+new|ls|rm``, ``copy-hosts``, ``copy-config`` and ``change-key``.
 
 ``host`` names servers (``web1`` -> 203.0.113.10) in a file tn owns, ``~/.ssh/config.d/hosts``,
 included from ``~/.ssh/config`` by one ``Include config.d/*`` line; ``copy-hosts`` copies that
@@ -18,6 +18,9 @@ The remote must be Unix (Linux or macOS): the remote side is a POSIX ``sh`` scri
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import os
 import re
 import secrets
@@ -590,6 +593,134 @@ def copy_config(ctx: Context, args) -> int:
     stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(clock.now()))
     script = _config_script([n for n, _ in files], boundary, stamp)
     return _each(args.hosts, lambda h: _config_one(ctx, h, payload, script), {"state": "failed"})
+
+
+# == change-key: a server's host key changed ===============================================
+
+
+def ssh_settings(server: str) -> dict:
+    """``ssh -G SERVER``: the settings ssh would use (config applied), keys lowercased."""
+    r = capture(["ssh", "-G", "--", server], timeout=20)
+    if r.returncode != 0:
+        raise Fail("ssh cannot resolve %s: %s" % (server, (r.stderr or "").strip()
+                                                    or "ssh -G exited %d" % r.returncode))
+    conf = {}
+    for line in r.stdout.splitlines():
+        key, _, value = line.partition(" ")
+        conf.setdefault(key.lower(), value.strip())
+    return conf
+
+
+def known_names(server: str, conf: dict) -> list:
+    """The names a known_hosts entry for SERVER is stored under: its HostKeyAlias when set,
+    else the name typed and the address it resolves to, as ``[name]:port`` off port 22."""
+    port = conf.get("port") or "22"
+    alias = conf.get("hostkeyalias")
+    typed = server.rsplit("@", 1)[-1]
+    raw = [alias] if alias and alias != "none" else [typed, conf.get("hostname") or typed]
+    fmt = (lambda n: n) if port == "22" else (lambda n: "[%s]:%s" % (n, port))
+    return list(dict.fromkeys(fmt(n) for n in raw if n))
+
+
+def _hashed(name: str) -> str:
+    salt = secrets.token_bytes(20)
+    mac = hmac.new(salt, name.encode(), hashlib.sha1).digest()
+    return "|1|%s|%s" % (base64.b64encode(salt).decode(), base64.b64encode(mac).decode())
+
+
+def _known_file(conf: dict) -> Path:
+    first = (conf.get("userknownhostsfile") or "~/.ssh/known_hosts").split()[0]
+    return Path(os.path.expanduser(first))
+
+
+# stdin: the new known_hosts lines (empty: only forget). Removes every entry for the names (hashed ones included:
+# ssh-keygen -R finds those), then appends the lines. Exit 3: no ssh-keygen there.
+_FORGET = r"""set -e
+umask 077
+command -v ssh-keygen >/dev/null 2>&1 || exit 3
+mkdir -p "$HOME/.ssh"
+f="$HOME/.ssh/known_hosts"
+touch "$f"
+for n in %(names)s; do ssh-keygen -R "$n" -f "$f" </dev/null >/dev/null 2>&1 || true; done
+cat >> "$f"
+chmod 600 "$f"
+"""
+
+
+@plugin.command(name="change-key",
+                help="a server's host key changed: forget the old one here (and --on others), "
+                     "trust the new one")
+@arg("server", complete="ssh-host", help="the server whose host key changed (name or address)")
+@arg("--on", nargs="+", default=[], metavar="HOST", complete="ssh-host",
+     help="also fix the known_hosts of these machines (over ssh)")
+@arg("--forget-only", action="store_true",
+     help="only remove the old entries; ssh asks about the new key on the next connect")
+def change_key(ctx: Context, args) -> int:
+    _check_hosts([args.server] + args.on)
+    need("ssh", fix="dot apply ssh")
+    keygen = need("ssh-keygen", fix="dot apply ssh")
+    conf = ssh_settings(args.server)
+    names = known_names(args.server, conf)
+    host, port = conf.get("hostname") or args.server, conf.get("port") or "22"
+    result = {"server": args.server, "names": names, "fingerprints": [], "trusted": False,
+              "on": []}
+
+    lines = ""
+    if not args.forget_only:
+        need("ssh-keyscan", fix="dot apply ssh")
+        scan = capture(["ssh-keyscan", "-T", "10", "-p", port, "-t", "ed25519,ecdsa,rsa", host],
+                       timeout=60)
+        keys = [ln.split(None, 1)[1] for ln in scan.stdout.splitlines()
+                if ln.strip() and not ln.startswith("#") and len(ln.split()) >= 3]
+        if not keys:
+            raise Fail("could not read the host key of %s (port %s)%s" % (
+                host, port, ": " + scan.stderr.strip().splitlines()[-1] if scan.stderr.strip()
+                else ""), hint="only forget the old one: tn ssh change-key %s --forget-only"
+                % args.server)
+        fp = capture([keygen, "-l", "-f", "-"], input="".join("%s %s\n" % (host, k) for k in keys))
+        result["fingerprints"] = [ln.strip() for ln in fp.stdout.splitlines() if ln.strip()]
+        for f in result["fingerprints"]:
+            out.info("new host key of %s: %s" % (args.server, f))
+        out.info("check it on the server (its console, not over this connection): "
+                 "ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub")
+        lines = "".join("%s %s\n" % (",".join(names), k) for k in keys)
+
+    # This machine.
+    kh = _known_file(conf)
+    for n in names:
+        run([keygen, "-R", n, "-f", str(kh)], check=False, quiet=True)
+    if not ctx.options.dry_run:
+        out.info("forgot the old key of %s in %s" % (", ".join(names), home_short(kh)))
+    if lines and confirm("trust the new key for %s?" % args.server):
+        if conf.get("hashknownhosts") == "yes":
+            local = "".join("%s %s\n" % (_hashed(n), k) for n in names for k in
+                            (ln.split(None, 1)[1].rstrip("\n") for ln in lines.splitlines()))
+        else:
+            local = lines
+        fs.append_text(kh, local)
+        result["trusted"] = True
+        if not ctx.options.dry_run:
+            out.info("trusted the new key: ssh %s" % args.server)
+    elif lines:
+        lines = ""                  # declined: the other machines only forget, too
+        out.info("not trusted: ssh will ask about the new key on the next connect")
+
+    # Other machines.
+    script = _FORGET % {"names": " ".join(shlex.quote(n) for n in names)}
+    failed = 0
+    for h in dict.fromkeys(args.on):
+        code = run(_ssh(ctx, h, script), input=lines, check=False, quiet=True)
+        if code == 0:
+            if not ctx.options.dry_run:
+                out.info("%s: fixed its known_hosts for %s" % (h, args.server))
+            result["on"].append({"host": h, "state": "fixed"})
+        else:
+            failed += 1
+            why = "no ssh-keygen there" if code == 3 else "ssh exit %d" % code
+            out.error("tn: %s: could not fix its known_hosts (%s)" % (h, why))
+            result["on"].append({"host": h, "state": "failed", "error": why})
+    out.result(result)
+    return 1 if failed else 0
 
 
 @plugin.completer("ssh-host")

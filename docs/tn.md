@@ -182,7 +182,7 @@ must be added here first:
 | `claude` | `restart` (`stop` then `start --resume`), `resume` (wake the sessions that died), `trust` (answer the folder trust prompt) |
 | `tmux` | `kill` (as the blueprint names it; it means `stop` for a plain tmux session) |
 | `machine` | `rename` (this machine's hostname) |
-| `ssh` | `copy-id` (as `ssh-copy-id`), `copy-key`, `copy-hosts`, `copy-config`; `host new`, `host ls`, `host rm` use the standard verbs |
+| `ssh` | `copy-id` (as `ssh-copy-id`), `copy-key`, `copy-hosts`, `copy-config`, `change-key`; `host new`, `host ls`, `host rm` use the standard verbs |
 | `config` | `get`, `set`, `edit` |
 | `shell` | `init` |
 
@@ -1868,6 +1868,26 @@ not send are left alone. Nothing changed: `same` (exit 10). A symlinked remote `
 is not replaced (exit 1). A local file naming paths under this machine's home directory gets a
 warning (write them as `~/...`). Text files only; a file without a final newline arrives with
 one. `--dry-run` only checks. JSON: `[{"host", "state": "copied" | "same" | "failed", "error"?}]`.
+
+**`tn ssh change-key SERVER [--on HOST...] [--forget-only]`**: SERVER's host key changed
+(reinstalled, rebuilt, or its address now belongs to another machine) and ssh refuses with
+"REMOTE HOST IDENTIFICATION HAS CHANGED".
+
+1. `ssh -G SERVER` gives the names its entries are stored under: `HostKeyAlias` when set, else
+   the name typed and its `HostName`, each as `[name]:port` off port 22.
+2. Unless `--forget-only`: `ssh-keyscan -T 10 -p PORT -t ed25519,ecdsa,rsa HOST` (no key: exit 1,
+   nothing removed, hint `--forget-only`); the fingerprints (`ssh-keygen -l -f -`) are printed
+   with how to check them on the server's console.
+3. This machine: `ssh-keygen -R <name> -f <first UserKnownHostsFile>` per name (hashed entries
+   included; ssh-keygen keeps `known_hosts.old`). Then `confirm` trusting the new key: the lines
+   are appended as `name1,name2 <type> <key>`, or one hashed `|1|` line per name when
+   `HashKnownHosts yes`. Declined: only forgotten, and the other machines only forget too.
+4. `--on HOST...`: one ssh each, a remote `sh` script that runs the same `ssh-keygen -R` for the
+   names in its `~/.ssh/known_hosts` and appends the trusted lines from stdin (exit 3 there: no
+   ssh-keygen). A failure is reported in its row; the exit is then 1.
+
+JSON: `{"server", "names", "fingerprints", "trusted", "on": [{"host", "state": "fixed" | "failed",
+"error"?}]}`. `--dry-run` scans and prints, removes and writes nothing.
 
 Completer `ssh-host`: the names in that file and the non-wildcard `Host` names of
 `~/.ssh/config`; the HOST arguments of every command use it.

@@ -521,5 +521,161 @@ class CopyConfig(TnTestCase):
         self.assertExit(self.tn("ssh", "copy-config"), 2)
 
 
+# ssh -G prints settings from <state>/ssh-G.json ({host: {key: value}}); any other call runs
+# the remote command as SSH_FAKE does, but with the fakes (ssh-keygen) first on its PATH.
+SSH_G_FAKE = r"""
+import json, os, subprocess, sys
+if "-G" in argv:
+    host = argv[-1]
+    conf = {"hostname": host, "port": "22", "hashknownhosts": "no",
+            "userknownhostsfile": os.environ["HOME"] + "/.ssh/known_hosts"}
+    f = state_dir / "ssh-G.json"
+    conf.update((json.loads(f.read_text()) if f.exists() else {}).get(host, {}))
+    for k, v in conf.items():
+        print(k, v)
+    sys.exit(0)
+i = argv.index("--")
+host, words = argv[i + 1], argv[i + 2:]
+if host == "down":
+    sys.exit(255)
+home = state_dir / ("remote-" + host)
+home.mkdir(exist_ok=True)
+path = os.path.dirname(sys.argv[0]) + ":/usr/bin:/bin"
+r = subprocess.run(["/bin/sh", "-c", " ".join(words)], input=stdin, text=True,
+                   capture_output=True, env={"HOME": str(home), "PATH": path})
+sys.stdout.write(r.stdout); sys.stderr.write(r.stderr); sys.exit(r.returncode)
+"""
+# ssh-keygen -R NAME -f FILE (plain and |1| hashed entries) and -l -f - (a fake fingerprint).
+KEYGEN_FAKE = r"""
+import base64, hashlib, hmac, shutil, sys
+if argv[0] == "-R":
+    name, f = argv[1], argv[argv.index("-f") + 1]
+    def match(field):
+        if field.startswith("|1|"):
+            _, _, salt, mac = field.split("|")
+            return hmac.new(base64.b64decode(salt), name.encode(), hashlib.sha1).digest() \
+                == base64.b64decode(mac)
+        return name in field.split(",")
+    try:
+        lines = open(f).read().splitlines(True)
+    except FileNotFoundError:
+        sys.exit(0)
+    keep = [ln for ln in lines if not (ln.split() and match(ln.split()[0]))]
+    if keep != lines:
+        shutil.copy(f, f + ".old")
+        open(f, "w").write("".join(keep))
+elif argv[:3] == ["-l", "-f", "-"]:
+    for ln in stdin.splitlines():
+        host, typ, key = ln.split()[:3]
+        print("256 SHA256:%s %s (%s)" % (key[-8:], host, typ.upper()))
+"""
+NEW_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINEWNEWNEWNEWNEWNEWNEWNEWNEWNEWNEWNEWNEWNEW"
+OLD_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOLDOLDOLDOLDOLDOLDOLDOLDOLDOLDOLDOLDOLDOLD"
+
+
+@unittest.skipIf(sys.platform == "win32", "the remote side is a POSIX sh script")
+class ChangeKey(TnTestCase):
+    def setUp(self):
+        super().setUp()
+        self.fake("ssh", script=SSH_G_FAKE)
+        self.fake("ssh-keygen", script=KEYGEN_FAKE)
+        self.fake("ssh-keyscan", stdout="# 203.0.113.10:22 SSH-2.0-OpenSSH\n203.0.113.10 %s\n"
+                  % NEW_KEY)
+        (self.home / ".ssh").mkdir()
+        self.kh = self.home / ".ssh" / "known_hosts"
+        self.kh.write_text("web1 %s\n203.0.113.10 %s\nother %s\n" % (OLD_KEY, OLD_KEY, OLD_KEY))
+        self.settings({"web1": {"hostname": "203.0.113.10"}})
+
+    def settings(self, d):
+        import json
+        (self.state_dir / "ssh-G.json").write_text(json.dumps(d))
+
+    def test_forgets_name_and_address_then_trusts_the_new_key(self):
+        r = self.tn("ssh", "change-key", "web1", "--yes", "--json")
+        self.assertExit(r, 0)
+        self.assertEqual(r.json["names"], ["web1", "203.0.113.10"])
+        self.assertTrue(r.json["trusted"])
+        self.assertEqual(r.json["fingerprints"], ["256 SHA256:EWNEWNEW 203.0.113.10 (SSH-ED25519)"])
+        self.assertEqual(self.kh.read_text(),
+                         "other %s\nweb1,203.0.113.10 %s\n" % (OLD_KEY, NEW_KEY))
+        self.assertIn(["-T", "10", "-p", "22", "-t", "ed25519,ecdsa,rsa", "203.0.113.10"],
+                      self.calls("ssh-keyscan"))
+
+    def test_shows_the_fingerprint_and_how_to_check_it(self):
+        r = self.tn("ssh", "change-key", "web1", "--yes")
+        self.assertIn("new host key of web1: 256 SHA256:", r.stderr)
+        self.assertIn("ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub", r.stderr)
+
+    def test_without_yes_it_forgets_but_does_not_trust(self):
+        r = self.tn("ssh", "change-key", "web1", "--json")
+        self.assertExit(r, 2)                   # confirm needs --yes without a TTY
+        r = self.tn("ssh", "change-key", "web1", tty=True, stdin="n\n")
+        self.assertExit(r, 0)
+        self.assertIn("ssh will ask about the new key", r.stderr)
+        self.assertEqual(self.kh.read_text(), "other %s\n" % OLD_KEY)
+
+    def test_non_default_port_uses_brackets(self):
+        self.settings({"web1": {"hostname": "203.0.113.10", "port": "2222"}})
+        self.kh.write_text("[203.0.113.10]:2222 %s\n" % OLD_KEY)
+        r = self.tn("ssh", "change-key", "web1", "--yes", "--json")
+        self.assertEqual(r.json["names"], ["[web1]:2222", "[203.0.113.10]:2222"])
+        self.assertEqual(self.kh.read_text(), "[web1]:2222,[203.0.113.10]:2222 %s\n" % NEW_KEY)
+
+    def test_host_key_alias_wins(self):
+        self.settings({"web1": {"hostname": "203.0.113.10", "hostkeyalias": "web1-key"}})
+        r = self.tn("ssh", "change-key", "web1", "--yes", "--json")
+        self.assertEqual(r.json["names"], ["web1-key"])
+
+    def test_hashed_known_hosts_get_hashed_entries(self):
+        self.settings({"web1": {"hostname": "203.0.113.10", "hashknownhosts": "yes"}})
+        self.tn("ssh", "change-key", "web1", "--yes")
+        new = [ln for ln in self.kh.read_text().splitlines() if NEW_KEY in ln]
+        self.assertEqual(len(new), 2)
+        self.assertTrue(all(ln.startswith("|1|") for ln in new))
+        # and they are found again by name: a second run removes them
+        self.tn("ssh", "change-key", "web1", "--forget-only")
+        self.assertNotIn(NEW_KEY, self.kh.read_text())
+
+    def test_forget_only_does_not_scan(self):
+        r = self.tn("ssh", "change-key", "web1", "--forget-only", "--json")
+        self.assertExit(r, 0)
+        self.assertFalse(r.json["trusted"])
+        self.assertEqual(self.calls("ssh-keyscan"), [])
+        self.assertEqual(self.kh.read_text(), "other %s\n" % OLD_KEY)
+
+    def test_on_other_machines(self):
+        remote = self.state_dir / "remote-laptop" / ".ssh"
+        remote.mkdir(parents=True)
+        (remote / "known_hosts").write_text("web1 %s\nkeep %s\n" % (OLD_KEY, OLD_KEY))
+        r = self.tn("ssh", "change-key", "web1", "--on", "laptop", "down", "--yes", "--json")
+        self.assertExit(r, 1)
+        self.assertEqual([(x["host"], x["state"]) for x in r.json["on"]],
+                         [("laptop", "fixed"), ("down", "failed")])
+        self.assertEqual((remote / "known_hosts").read_text(),
+                         "keep %s\nweb1,203.0.113.10 %s\n" % (OLD_KEY, NEW_KEY))
+
+    def test_unreachable_server_suggests_forget_only(self):
+        self.fake("ssh-keyscan", stdout="")
+        r = self.tn("ssh", "change-key", "web1", "--yes")
+        self.assertExit(r, 1)
+        self.assertIn("--forget-only", r.stderr)
+        self.assertIn(OLD_KEY, self.kh.read_text())          # nothing removed
+
+    def test_dry_run_changes_nothing(self):
+        before = self.kh.read_text()
+        r = self.tn("-n", "ssh", "change-key", "web1", "--on", "laptop", "--yes", "--json")
+        self.assertExit(r, 0)
+        self.assertIn("would: run", r.stderr)
+        self.assertEqual(self.kh.read_text(), before)
+        self.assertFalse((self.state_dir / "remote-laptop").exists())
+
+    def test_usage_and_missing_tools(self):
+        self.assertExit(self.tn("ssh", "change-key"), 2)
+        self.assertExit(self.tn("ssh", "change-key", "web1", "--on", "-x"), 2)
+        self.unfake("ssh-keygen")
+        r = self.tn("ssh", "change-key", "web1")
+        self.assertExit(r, 3)
+
+
 if __name__ == "__main__":
     unittest.main()
